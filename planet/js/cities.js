@@ -133,6 +133,7 @@ export class Cities {
       c.end = bi; c.total = c.alive;
       c.pop = Math.round((0.05 + Math.pow(size, 2.4) * 6) * 1e6 * (0.6 + r() * 0.8));
       c.name = cityName(r);
+      c.cas = 0; // share of the population killed while buildings may still stand (radiation, famine, heat)
       this.lPos[ci * 3] = c.x * (R + c.h + 0.015); this.lPos[ci * 3 + 1] = c.y * (R + c.h + 0.015); this.lPos[ci * 3 + 2] = c.z * (R + c.h + 0.015);
       this.lSize[ci] = c.rad * R * 2.6;
       this.lState[ci * 2] = 1; this.lState[ci * 2 + 1] = -1;
@@ -149,7 +150,7 @@ export class Cities {
   }
 
   get aliveCities() { return this.list.filter((c) => !c.dead).length; }
-  get population() { let p = 0; for (const c of this.list) if (c.total) p += (c.pop * c.alive) / c.total; return p; }
+  get population() { let p = 0; for (const c of this.list) if (c.total) p += ((c.pop * c.alive) / c.total) * (1 - c.cas); return p; }
   get totalPop() { let p = 0; for (const c of this.list) p += c.pop; return p; }
 
   _kill(i, burn, t) {
@@ -163,7 +164,7 @@ export class Cities {
   }
   _cityCheck(ci, burn, t, out) {
     const c = this.list[ci];
-    const f = c.total ? c.alive / c.total : 0;
+    const f = c.total ? (c.alive / c.total) * (1 - c.cas) : 0;
     this.lState[ci * 2] = f > 0.35 ? f : 0;
     if (burn && this.lState[ci * 2 + 1] < 0) this.lState[ci * 2 + 1] = t;
     if (!c.dead && f < 0.25) { c.dead = true; out?.push(c); }
@@ -191,6 +192,38 @@ export class Cities {
     for (let i = c.start; i < c.end; i++) this._kill(i, burn && Math.random() < 0.8, t);
     this._cityCheck(ci, burn, t, fallen);
     return fallen.length;
+  }
+
+  // Kill people without (necessarily) touching buildings: radiation, burns, heat.
+  harm(dir, rad, amount, outer = 1.5) {
+    const t = this.uni.uTime.value, fallen = [], cosO = Math.cos(rad * outer);
+    this.list.forEach((c, ci) => {
+      if (c.cas >= 1) return; // survivors of fallen cities can still die
+      const dt = c.x * dir.x + c.y * dir.y + c.z * dir.z;
+      if (dt < cosO) return;
+      const a = Math.acos(Math.min(1, dt));
+      const k = a < rad ? 1 : 1 - (a - rad) / (rad * (outer - 1));
+      c.cas = Math.min(1, c.cas + amount * k);
+      this._cityCheck(ci, false, t, fallen);
+    });
+    return fallen;
+  }
+  harmCity(ci, amount) {
+    const c = this.list[ci], fallen = [];
+    if (c.cas >= 1) return fallen;
+    c.cas = Math.min(1, c.cas + amount);
+    this._cityCheck(ci, false, this.uni.uTime.value, fallen);
+    return fallen;
+  }
+  // Global losses (famine, planet-wide heat). fn(city) gives the share killed this tick.
+  harmAll(fn) {
+    const t = this.uni.uTime.value, fallen = [];
+    this.list.forEach((c, ci) => {
+      if (c.cas >= 1 || !c.alive) return;
+      c.cas = Math.min(1, c.cas + fn(c));
+      this._cityCheck(ci, false, t, fallen);
+    });
+    return fallen;
   }
 
   // Buildings below the sea are lost (no fire).

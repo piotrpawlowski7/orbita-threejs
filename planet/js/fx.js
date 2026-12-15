@@ -26,7 +26,7 @@ void main(){
   gl_FragColor = vec4(vCol.rgb, a * vCol.a * 1.4);
 }`;
 
-export const PT = { FIRE: 0, SPARK: 1, SMOKE: 2, DUST: 3, FLASH: 4, PLASMA: 5, STEAM: 6, EMBER: 7, ASH: 8 };
+export const PT = { FIRE: 0, SPARK: 1, SMOKE: 2, DUST: 3, FLASH: 4, PLASMA: 5, STEAM: 6, EMBER: 7, ASH: 8, FALLOUT: 9, JET: 10 };
 
 class Pool {
   constructor(scene, max, additive) {
@@ -79,6 +79,8 @@ class Pool {
         }
         case PT.ASH: { drag = 0.6; g = -0.15; const gr = 0.05 + tn * 0.05; r = gr * 1.1; gg = gr; b = gr; a = Math.min(1, t * 6) * h * 0.8; break; }
         case PT.DUST: { drag = 1.4; g = -0.08; const gr = 0.16 + tn * 0.1; r = gr * 1.12; gg = gr; b = gr * 0.82; a = Math.min(1, t * 6) * h * 0.5; break; }
+        case PT.FALLOUT: { drag = 0.9; g = -0.02; const gr = 0.12 + tn * 0.06; r = gr * 1.05; gg = gr * 1.2; b = gr * 0.55; a = Math.min(1, t * 4) * h * 0.55; break; }
+        case PT.JET: drag = 0; r = 1.2 + h * 2; gg = 1.0 + h * 1.6; b = 2.6 + h; a = h; break;
         case PT.STEAM: { drag = 1.0; g = -0.5; const gr = 0.55 + tn * 0.25; r = gr; gg = gr; b = gr * 1.04; a = Math.min(1, t * 8) * h * 0.45; break; }
       }
       const k = Math.exp(-drag * dt);
@@ -173,7 +175,7 @@ export class FX {
 
   setScale(s) { this.add.uni.uScale.value = s; this.smoke.uni.uScale.value = s; }
   p(type, pos, vel, life, s0, s1, tone) {
-    const pool = type === PT.SMOKE || type === PT.DUST || type === PT.STEAM || type === PT.ASH ? this.smoke : this.add;
+    const pool = type === PT.SMOKE || type === PT.DUST || type === PT.STEAM || type === PT.ASH || type === PT.FALLOUT ? this.smoke : this.add;
     pool.spawn(type, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, life, s0, s1, tone);
   }
 

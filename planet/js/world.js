@@ -4,7 +4,7 @@ import { makeNoise, rng32 } from './noise.js';
 
 export const R = 10;            // planet radius (world units)
 export const W = 1024, H = 512;  // height map resolution
-export const STAMP = { CRATER: 0, RAISE: 1, TRENCH: 2, SCORCH: 3 };
+export const STAMP = { CRATER: 0, RAISE: 1, TRENCH: 2, SCORCH: 3, FALLOUT: 4 };
 
 const TAU = Math.PI * 2;
 export const uvOf = (x, y, z) => [Math.atan2(z, x) / TAU + 0.5, Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI + 0.5];
@@ -93,7 +93,7 @@ export class World {
       const ab = Math.acos(Math.max(-1, Math.min(1, s.a[0] * s.b[0] + s.a[1] * s.b[1] + s.a[2] * s.b[2])));
       reach = ab / 2 + s.r * 1.1;
     } else { [cx, cy, cz] = s.a; reach = s.r * (s.kind === STAMP.CRATER ? 1.7 : 1.05); }
-    if (s.kind === STAMP.SCORCH) return;
+    if (s.kind === STAMP.SCORCH || s.kind === STAMP.FALLOUT) return;
     const lat0 = Math.asin(Math.max(-1, Math.min(1, cy))), lon0 = Math.atan2(cz, cx);
     const j0 = Math.max(0, Math.floor(((lat0 - reach + Math.PI / 2) / Math.PI) * H) - 1);
     const j1 = Math.min(H - 1, Math.ceil(((lat0 + reach + Math.PI / 2) / Math.PI) * H) + 1);

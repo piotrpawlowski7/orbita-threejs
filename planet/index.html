@@ -97,12 +97,14 @@
     .weapons::-webkit-scrollbar { display: none; }
     .weapons button { flex: 0 0 64px; scroll-snap-align: start; }
     .pct b { font-size: 38px; } .pct span { font-size: 15px; margin-left: 4px; opacity: .8; }
-    .card { max-height: 160px; }
+    .card { max-height: 230px; }
     .card label { grid-template-columns: 74px 1fr 84px; }
     .card .btns { display: flex; gap: 6px; padding: 4px 0 6px; }
     .card .btns button { flex: 1; height: 34px; border-radius: 12px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,.08); }
     .card .btns button.on { background: rgba(255,110,50,.4); }
     .stat { display: flex; gap: 12px; }
+    .cond { font-size: 11.5px; font-weight: 700; margin-top: 7px; color: #ffd9b8; text-shadow: 0 1px 6px #000; min-height: 14px; }
+    .card .info { font-size: 11px; line-height: 1.35; opacity: .72; padding: 2px 2px 8px; font-variant-numeric: tabular-nums; }
     #worldp label:first-child input { --c: #3aa0ff; }
     .desk { display: none; }
     @media (min-width: 700px) and (pointer: fine) {
@@ -129,6 +131,7 @@
           <div class="kicker">Planeta · ludność</div>
           <div class="pct"><b id="popn">8,10 mld</b></div>
           <div class="bar"><i id="bar" style="width:100%"></i></div>
+          <div class="cond" id="cond"></div>
         </div>
         <div class="right">
           <div class="hud glass" id="fps">– fps</div>

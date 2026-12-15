@@ -27,6 +27,7 @@ export class Shatter {
     this.home = new Float32Array(N * 3); this.pos = new Float32Array(N * 3); this.vel = new Float32Array(N * 3);
     this.size = new Float32Array(N); this.axis = new Float32Array(N * 3); this.spin = new Float32Array(N); this.ang = new Float32Array(N);
     this.from = new Float32Array(N * 3);
+    this.eaten = new Uint8Array(N);
     this.state = 'idle'; this.t = 0;
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3(); this.ax = new THREE.Vector3();
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -108,7 +109,7 @@ export class Shatter {
     g.sfx.boom(3); g.sfx.boom(2.5, 0.25); g.sfx.rumble(10, 1);
     g.shake(2.2, new THREE.Vector3());
     g.addEnergy(2.5e17 * P);
-    g.cities.list.forEach((c, ci) => { if (!c.dead) g.cities.destroyCity(ci, false); });
+    g.cities.list.forEach((c, ci) => { g.cities.destroyCity(ci, false); c.cas = 1; });
     g.report(g.cities.list.filter((c) => c.dead && !c.reported));
     g.pop('💥 ROZSADZONA', 'nuke');
     g.buzz([600, 100, 900]);
@@ -116,7 +117,12 @@ export class Shatter {
   }
 
   repair() {
-    if (this.state === 'flying') {
+    if (this.state === 'consume' || this.state === 'gone') {
+      for (let i = 0; i < this.n; i++) if (this.eaten[i]) { this.pos[i * 3] = this.center.x; this.pos[i * 3 + 1] = this.center.y; this.pos[i * 3 + 2] = this.center.z; }
+      this.eaten.fill(0);
+      this.mesh.visible = true;
+    }
+    if (this.state === 'flying' || this.state === 'consume' || this.state === 'gone') {
       this.state = 'return'; this.t = 0;
       this.from.set(this.pos);
       this.g.sfx.rumble(3, 0.5);
@@ -126,9 +132,30 @@ export class Shatter {
     return false;
   }
 
+  // Tidal disruption: the planet breaks up and spirals into a black hole at `center`.
+  consume(center, pull, axis) {
+    const g = this.g;
+    if (this.state !== 'idle') return;
+    this._layout();
+    this.center = center.clone(); this.pull = pull; this.swirl = axis.clone().normalize();
+    this.eaten.fill(0); this.eatenN = 0;
+    for (let i = 0; i < this.n; i++) {
+      const k = i * 3;
+      this.pos[k] = this.home[k]; this.pos[k + 1] = this.home[k + 1]; this.pos[k + 2] = this.home[k + 2];
+      this.vel[k] = this.vel[k + 1] = this.vel[k + 2] = 0;
+    }
+    g.setPlanetVisible(false);
+    g.shattered = true;
+    this.mesh.visible = true;
+    this.heatU.value = 0.9;
+    g.cities.list.forEach((c, ci) => { g.cities.destroyCity(ci, false); c.cas = 1; });
+    g.report(g.cities.list.filter((c) => c.dead && !c.reported));
+    this.state = 'consume'; this.t = 0;
+  }
+
   update(dt) {
     const g = this.g;
-    if (this.state === 'idle') return;
+    if (this.state === 'idle' || this.state === 'gone') return;
     this.t += dt;
     if (this.state === 'charge') {
       g.magma(Math.min(1, this.t / 1.6));
@@ -160,6 +187,31 @@ export class Shatter {
         }
         this.pos[k] += this.vel[k] * dt; this.pos[k + 1] += this.vel[k + 1] * dt; this.pos[k + 2] += this.vel[k + 2] * dt;
         this.ang[i] += this.spin[i] * dt;
+      } else if (this.state === 'consume') {
+        if (this.eaten[i]) { this.mesh.setMatrixAt(i, this.m.makeScale(0, 0, 0)); continue; }
+        const dx = this.center.x - this.pos[k], dy = this.center.y - this.pos[k + 1], dz = this.center.z - this.pos[k + 2];
+        const d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) || 1e-3;
+        const a = this.pull / (d2 + 3);
+        this.ax.set(dx / d, dy / d, dz / d);
+        // swirl around the disk axis so the stream winds into an accretion disk
+        this.v.copy(this.swirl).cross(this.ax);
+        this.vel[k] += (this.ax.x + this.v.x * 0.45) * a * dt;
+        this.vel[k + 1] += (this.ax.y + this.v.y * 0.45) * a * dt;
+        this.vel[k + 2] += (this.ax.z + this.v.z * 0.45) * a * dt;
+        // friction in the debris stream lets matter lose angular momentum and spiral in
+        let fr = Math.exp(-dt * 0.9);
+        const sp = Math.hypot(this.vel[k], this.vel[k + 1], this.vel[k + 2]);
+        if (sp * fr > 30) fr = 30 / sp; // keep the stream readable (and stop tunnelling past the hole)
+        this.vel[k] *= fr; this.vel[k + 1] *= fr; this.vel[k + 2] *= fr;
+        this.pos[k] += this.vel[k] * dt; this.pos[k + 1] += this.vel[k + 1] * dt; this.pos[k + 2] += this.vel[k + 2] * dt;
+        if (d < 0.6 + this.size[i] + sp * fr * dt * 1.5) { this.eaten[i] = 1; this.eatenN++; continue; }
+        // spaghettification: stretched along the pull
+        const st = Math.min(7, 1 + (this.pull * 0.25) / (d2 * 0.3 + 0.4));
+        this.q.setFromUnitVectors(this.up || (this.up = new THREE.Vector3(0, 1, 0)), this.ax);
+        this.v.set(this.pos[k], this.pos[k + 1], this.pos[k + 2]);
+        this.s.set(this.size[i] / Math.sqrt(st), this.size[i] * st, this.size[i] / Math.sqrt(st));
+        this.mesh.setMatrixAt(i, this.m.compose(this.v, this.q, this.s));
+        continue;
       } else {
         this.pos[k] = this.from[k] + (this.home[k] - this.from[k]) * e;
         this.pos[k + 1] = this.from[k + 1] + (this.home[k + 1] - this.from[k + 1]) * e;
@@ -172,7 +224,15 @@ export class Shatter {
       this.mesh.setMatrixAt(i, this.m.compose(this.v, this.q, this.s));
     }
     this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.state === 'consume' && (this.eatenN >= this.n - 2 || this.t > 40)) {
+      this.state = 'gone';
+      this.mesh.visible = false;
+      g.pop('🕳️ Planeta pochłonięta', 'nuke');
+      g.toast('Zostały tylko dysk akrecyjny i dżety · ⟲ Napraw');
+    }
   }
+
+  get consumedFrac() { return this.state === 'consume' ? this.eatenN / this.n : this.state === 'gone' ? 1 : 0; }
 
   _done() {
     const g = this.g;

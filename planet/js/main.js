@@ -205,6 +205,7 @@ const g = {
   },
   addEnergy(mt) { energy += mt; },
   addDust(v) { dust = Math.min(1.2, dust + v); },
+  zoomOut(alt) { cam.altT = Math.max(cam.altT, alt); },
   shake(v, pos) {
     const d = camera.position.distanceTo(pos);
     shakeAmp = Math.min(1.5, shakeAmp + v * (6 / (6 + d)));
@@ -215,6 +216,7 @@ const g = {
   magma(v) { magmaV = Math.max(magmaV, v); },
   buzz(p) { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p); } catch { /* not supported */ } },
   camRight() { return new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); },
+  camUp() { return new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion); },
   visible(pos) {
     const toCam = camera.position.clone().sub(pos).normalize();
     return pos.clone().normalize().dot(toCam) > -0.05 ? 1 : 0.25;
@@ -294,6 +296,9 @@ WEAPONS.forEach((w) => {
 function buildParams() {
   const w = WEAPONS.find((x) => x.id === weapon), card = $('params');
   card.replaceChildren();
+  const info = document.createElement('div');
+  info.className = 'info';
+  const syncInfo = () => { info.textContent = w.info ? w.info(P[weapon]) : ''; info.hidden = !w.info; };
   for (const p of w.params) {
     const label = document.createElement('label');
     const name = document.createElement('span'); name.textContent = p.label;
@@ -304,12 +309,15 @@ function buildParams() {
       P[weapon][p.k] = +input.value;
       input.style.setProperty('--p', `${((input.value - p.min) / (p.max - p.min)) * 100}%`);
       val.textContent = p.fmt(+input.value);
+      syncInfo();
     };
     input.addEventListener('input', sync);
     sync();
     label.append(name, input, val);
     card.appendChild(label);
   }
+  card.appendChild(info);
+  syncInfo();
 }
 function selectWeapon(id) {
   weapon = id;
@@ -364,7 +372,7 @@ $('wbtn').addEventListener('click', () => togglePanel('worldp'));
 $('slow').addEventListener('click', () => { slowToggle = !slowToggle; $('slow').classList.toggle('on', slowToggle); sfx.click(); });
 $('snd').addEventListener('click', () => { sfx.setOn(!sfx.on); $('snd').textContent = sfx.on ? '🔊' : '🔇'; });
 $('repair').addEventListener('click', () => {
-  if (shatter.repair()) { showToast('🧲 Składanie planety…'); return; }
+  if (shatter.repair()) { arsenal.clear(); showToast('🧲 Składanie planety…'); return; }
   restore();
   showToast('🌱 Planeta naprawiona');
 });
@@ -387,10 +395,23 @@ function showHint(text) {
   const h = $('hint'); h.textContent = text; h.style.opacity = 0.9;
   clearTimeout(hintTimer); hintTimer = setTimeout(() => (h.style.opacity = 0), 4500);
 }
-let toastTimer;
+// Toasts queue up so that quick successive messages (physics explanations) can all be read.
+let toastTimer, toastShownAt = -1e9;
+const toastQ = [];
 function showToast(text) {
-  const t = $('toast'); t.textContent = text; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  if (toastQ.includes(text)) return;
+  toastQ.push(text);
+  if (toastQ.length > 3) toastQ.shift();
+  pumpToast();
+}
+function pumpToast() {
+  const now = performance.now();
+  if (!toastQ.length) return;
+  if (now - toastShownAt < 2000) { clearTimeout(toastTimer); toastTimer = setTimeout(pumpToast, 2000 - (now - toastShownAt)); return; }
+  const t = $('toast'); t.textContent = toastQ.shift(); t.classList.add('show');
+  toastShownAt = now;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { if (toastQ.length) pumpToast(); else t.classList.remove('show'); }, 2800);
 }
 let quietUntil = 0;
 function pop(text, cls = '') {
@@ -411,7 +432,7 @@ const fmtPop = (p) => (p >= 1e9 ? `${(p / 1e9).toLocaleString('pl-PL', { minimum
   : p >= 1e6 ? `${(p / 1e6).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} mln` : p >= 1000 ? `${Math.round(p / 1000).toLocaleString('pl-PL')} tys.` : '0');
 const fmtE = (mt) => {
   if (mt <= 0) return '0 t TNT';
-  const u = [[1e18, 'Rt'], [1e15, 'Zt'], [1e12, 'Et'], [1e9, 'Pt'], [1e6, 'Tt'], [1e3, 'Gt'], [1, 'Mt'], [1e-3, 'kt']];
+  const u = [[1e24, 'Qt'], [1e21, 'Rt'], [1e18, 'Yt'], [1e15, 'Zt'], [1e12, 'Et'], [1e9, 'Pt'], [1e6, 'Tt'], [1e3, 'Gt'], [1, 'Mt'], [1e-3, 'kt']];
   for (const [v, n] of u) if (mt >= v) return `${(mt / v).toLocaleString('pl-PL', { maximumFractionDigits: mt / v < 10 ? 1 : 0 })} ${n} TNT`;
   return `${Math.round(mt * 1e6)} t TNT`;
 };
@@ -429,10 +450,11 @@ function updateHud(dt) {
   if (pendingFallen.length && flushT > 0.9) {
     flushT = 0;
     const list = pendingFallen.splice(0);
-    const flood = list.every((c) => c.kind === 'flood');
+    const ICON = { flood: '🌊', rad: '☢️', famine: '🌾', heat: '🔥' };
+    const icon = ICON[list[list.length - 1].kind] || '💀';
     if (performance.now() > quietUntil) {
-      if (list.length === 1) pop(`${flood ? '🌊' : '💀'} ${list[0].name}`, 'warn');
-      else if (list.length < 8) pop(`💀 ${list.length} miast upadło`, '');
+      if (list.length === 1) pop(`${icon} ${list[0].name}`, 'warn');
+      else if (list.length < 8) pop(`${icon} ${list.length} ${list.length < 5 ? 'miasta upadły' : 'miast upadło'}`, '');
       else pop(`☠️ ${list.length} MIAST!`, 'big');
     }
   }
@@ -440,7 +462,30 @@ function updateHud(dt) {
   for (const [m, text] of [[10, 'Cywilizacja w szoku'], [33, 'Jedna trzecia ludzkości zginęła'], [66, 'Ocalały tylko niedobitki'], [99, 'Ludzkość wymarła · ⟲ Napraw']]) {
     if (lost >= m && !milestones.has(m)) { milestones.add(m); showToast(`${Math.round(lost)}% · ${text}`); }
   }
-  if (dust > 0.45 && !milestones.has('dust')) { milestones.add('dust'); showToast('🌫️ Pył zasłania słońce — zima wulkaniczna'); }
+  if (dust > 0.45 && !milestones.has('dust')) { milestones.add('dust'); showToast('🌫️ Pył i sadza zasłaniają słońce — zima'); }
+  climate(dt);
+}
+
+// Global aftermath: dust/soot cools the planet, harvests fail, people starve everywhere.
+let climT = 0, famineOn = false;
+function climate(dt) {
+  climT += dt * timeScale;
+  if (climT < 0.5) return;
+  const step = climT; climT = 0;
+  famineOn = dust > 0.3 && !shattered;
+  if (famineOn) {
+    const rate = (dust - 0.3) * 0.016 * step;
+    g.report(cities.harmAll((c) => rate * (0.5 + Math.abs(c.y) * 1.2)), 'famine');
+    if (!milestones.has('famine')) { milestones.add('famine'); showToast('🌾 Nieurodzaje — głód zabija na całym świecie'); }
+  }
+  const st = [];
+  if (arsenal.war) st.push('🚀 wojna');
+  if (dust > 0.3) st.push('🌫️ zima');
+  if (famineOn) st.push('🌾 głód');
+  if (g.time < planet.radUntil - 140) st.push('☢️ skażenie');
+  if (planet.uni.uMagma.value > 0.3) st.push('🌋 magma');
+  if (arsenal.bh) st.push('⚫ dziura');
+  $('cond').textContent = st.join(' · ');
 }
 
 // ---------------------------------------------------------------- input
@@ -594,10 +639,10 @@ function frame(fixedDt) {
 
   // black hole lensing
   const u = finalPass.uniforms;
-  if (arsenal.bh) {
+  if (arsenal.bh && (shattered || arsenal.bh.pos.length() > R + 0.05)) {
     bhV.copy(arsenal.bh.pos).project(camera);
     const dist = camera.position.distanceTo(arsenal.bh.pos);
-    const rsScreen = (arsenal.bh.rs / dist) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / 2;
+    const rsScreen = (arsenal.bh.lens / dist) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / 2;
     u.uBH.value.set(bhV.x * 0.5 + 0.5, bhV.y * 0.5 + 0.5, rsScreen * 2.2);
     u.uBHa.value = bhV.z < 1 ? arsenal.diskU.uA.value : 0;
   } else u.uBHa.value = 0;

@@ -109,6 +109,7 @@ void main(){
   col *= 1.0 + dn * 0.12 * uDetail;
   col = mix(col, vec3(0.13, 0.11, 0.1), smoothstep(0.004, 0.05, -dm.r));
   col *= 1.0 - clamp(dm.b, 0.0, 1.0) * 0.8;
+  col = mix(col, col * vec3(0.75, 0.85, 0.35), clamp(dm.a, 0.0, 1.0) * 0.8);
 
   vec3 sc = sunColor();
   float ndl = max(dot(n, uSun), 0.0);
@@ -127,6 +128,7 @@ void main(){
     em += (vec3(2.6, 0.7, 0.12) * crack + vec3(0.18, 0.025, 0.0)) * uMagma;
   }
   em += vec3(2.4, 1.7, 1.0) * vGlow;
+  em += vec3(0.35, 0.55, 0.08) * clamp(dm.a, 0.0, 1.0) * (0.12 + 0.06 * sin(uTime * 2.0 + d.x * 40.0));
   gl_FragColor = vec4(lit + em, 1.0);
 }`;
 
@@ -174,6 +176,7 @@ void main(){
   foam += smoothstep(0.02, 0.1, vWave);
   col = mix(col, vec3(0.85, 0.9, 0.95) * (ndl * sc * 0.45 + 0.03), clamp(foam, 0.0, 1.0) * 0.85);
   col += vec3(1.0, 0.35, 0.08) * clamp(dm.g, 0.0, 1.0) * 0.35;
+  col = mix(col, col * vec3(0.8, 1.0, 0.45) + vec3(0.02, 0.035, 0.0), clamp(dm.a, 0.0, 1.0) * 0.6);
   col = mix(col, vec3(0.05, 0.045, 0.045) * (ndl + 0.1), uMagma);
   col += vec3(2.2, 1.6, 1.0) * vGlow;
   gl_FragColor = vec4(col, 1.0);
@@ -233,7 +236,7 @@ void main(){
 
 const STAMP_FRAG = /* glsl */ `
 #define PI 3.14159265
-uniform sampler2D tPrev; uniform float uDecay; uniform int uCount;
+uniform sampler2D tPrev; uniform float uDecay, uDecayA; uniform int uCount;
 uniform vec4 uSA[8]; uniform vec4 uSB[8]; uniform vec4 uSC[8];
 varying vec2 vUv;
 float arcDist(vec3 p, vec3 a, vec3 b){
@@ -248,13 +251,14 @@ float arcDist(vec3 p, vec3 a, vec3 b){
 void main(){
   vec4 c = texture2D(tPrev, vUv);
   c.g *= uDecay;
+  c.a *= uDecayA;
   float lon = (vUv.x - 0.5) * 2.0 * PI, lat = (vUv.y - 0.5) * PI;
   vec3 p = vec3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
   for (int i = 0; i < 8; i++) {
     if (i >= uCount) break;
     vec4 A = uSA[i], B = uSB[i], C = uSC[i];
     int kind = int(A.w + 0.5);
-    float dist = kind == 2 ? arcDist(p, A.xyz, B.xyz) : acos(clamp(dot(p, A.xyz), -1.0, 1.0));
+    float dist = (kind == 2 || kind == 4) ? arcDist(p, A.xyz, B.xyz) : acos(clamp(dot(p, A.xyz), -1.0, 1.0));
     float x = dist / B.w;
     if (kind == 0) {
       if (x < 1.7) c.r += -C.x * max(0.0, 1.0 - x * x) + C.x * C.w * exp(-pow((x - 1.0) / 0.22, 2.0));
@@ -267,12 +271,15 @@ void main(){
       if (x < 1.0) c.r += -C.x * (1.0 - x * x);
       c.g += C.y * max(0.0, 1.0 - x * x);
       c.b = max(c.b, C.z * smoothstep(2.5, 1.0, x));
+    } else if (kind == 4) {
+      // radioactive fallout plume (alpha channel)
+      c.a = max(c.a, C.y * smoothstep(1.0, 0.15, x));
     } else {
       c.g += C.y * max(0.0, 1.0 - x);
       c.b = max(c.b, C.z * smoothstep(1.0, 0.3, x));
     }
   }
-  c.r = max(c.r, -0.6); c.g = clamp(c.g, 0.0, 2.0);
+  c.r = max(c.r, -0.6); c.g = clamp(c.g, 0.0, 2.0); c.a = clamp(c.a, 0.0, 1.0);
   gl_FragColor = c;
 }`;
 
@@ -314,7 +321,7 @@ export class Planet {
 
     // fullscreen stamp pass over the damage map
     this.stampU = {
-      tPrev: { value: null }, uDecay: { value: 1 }, uCount: { value: 0 },
+      tPrev: { value: null }, uDecay: { value: 1 }, uDecayA: { value: 1 }, uCount: { value: 0 },
       uSA: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
       uSB: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
       uSC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
@@ -327,7 +334,7 @@ export class Planet {
       fragmentShader: STAMP_FRAG,
     })));
     this.queue = [];
-    this.hotUntil = 0;
+    this.hotUntil = 0; this.radUntil = 0;
   }
 
   // Upload a freshly generated world and wipe all damage.
@@ -344,6 +351,7 @@ export class Planet {
     r.setRenderTarget(prev); r.setClearColor(cc, ca);
     this.world.dmg.fill(0);
     this.queue.length = 0;
+    this.hotUntil = 0; this.radUntil = 0;
     this.uni.tDmg.value = this.rtA.texture;
     for (const a of this.uni.uRipA.value) a.w = -1000;
     this.uni.uMagma.value = 0; this.uni.uDust.value = 0;
@@ -355,6 +363,7 @@ export class Planet {
     this.world.applyStamp(s);
     this.queue.push(s);
     if (s.heat > 0) this.hotUntil = this.uni.uTime.value + 40;
+    if (s.kind === 4) this.radUntil = this.uni.uTime.value + 200;
   }
 
   ripple(dir, { land = 0, ocean = 0, speed = 3, glow = 0, delay = 0 }) {
@@ -368,7 +377,7 @@ export class Planet {
     this.flI = (this.flI + 1) % 4;
   }
 
-  _pass(decay) {
+  _pass(decay, decayA = 1) {
     const r = this.renderer, prev = r.getRenderTarget();
     const n = Math.min(8, this.queue.length);
     for (let i = 0; i < n; i++) {
@@ -380,6 +389,7 @@ export class Planet {
     this.queue.splice(0, n);
     this.stampU.uCount.value = n;
     this.stampU.uDecay.value = decay;
+    this.stampU.uDecayA.value = decayA;
     this.stampU.tPrev.value = this.rtA.texture;
     r.setRenderTarget(this.rtB);
     r.render(this.quadScene, this.quadCam);
@@ -391,9 +401,9 @@ export class Planet {
   update(dt, t) {
     this.uni.uTime.value = t;
     for (const f of this.uni.uFl.value) f.w *= Math.exp(-dt * 3);
-    const hot = t < this.hotUntil;
+    const hot = t < this.hotUntil || t < this.radUntil;
     if (this.queue.length || hot) {
-      this._pass(Math.exp(-dt * 0.12));
+      this._pass(Math.exp(-dt * 0.12), Math.exp(-dt * 0.012));
       while (this.queue.length) this._pass(1);
     }
   }
