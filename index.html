@@ -54,7 +54,7 @@
     #intro { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; text-align: center;
              padding: 0 26px calc(env(safe-area-inset-bottom) + 34px);
              background: linear-gradient(to top, rgba(3,2,8,.96) 0%, rgba(3,2,8,.75) 38%, rgba(3,2,8,0) 70%); transition: opacity .7s, visibility .7s; }
-    #intro.gone { opacity: 0; visibility: hidden; }
+    #intro.gone { opacity: 0; visibility: hidden; pointer-events: none; }
     #intro .big { font-size: 52px; font-weight: 900; letter-spacing: -.04em; line-height: 1;
                   background: linear-gradient(100deg, #ff6ad5, #c774e8, #8795e8, #94d0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
     #intro p { opacity: .75; font-size: 15px; line-height: 1.45; margin: 12px auto 0; max-width: 330px; }
@@ -63,6 +63,9 @@
     .cta { height: 54px; border-radius: 99px; border: 0; font-size: 16px; font-weight: 700;
            background: linear-gradient(100deg, #ff6ad5, #8795e8); color: #fff; box-shadow: 0 10px 40px rgba(199,116,232,.45); }
     .ghost { height: 48px; border-radius: 99px; font-size: 15px; font-weight: 600; background: transparent; border: 1px solid rgba(255,255,255,.2); }
+    a.ghost { display: flex; align-items: center; justify-content: center; color: #ffd2a8; text-decoration: none; border-color: rgba(255,140,60,.45); }
+    .right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .game { pointer-events: auto; color: #ffd2a8; text-decoration: none; border-color: rgba(255,140,60,.45); }
 
     /* Mobile only: on desktop show it inside a phone frame */
     .desk { display: none; }
@@ -90,7 +93,10 @@
           <h1 id="sceneName">Rój</h1>
           <div class="stat" id="stat"></div>
         </div>
-        <div class="hud" id="fps">– fps</div>
+        <div class="right">
+          <div class="hud" id="fps">– fps</div>
+          <a class="hud game" href="./boom/">💥 Demolka</a>
+        </div>
       </header>
       <footer>
         <div class="hint" id="hint"></div>
@@ -126,6 +132,7 @@
       <div class="btns">
         <button class="cta" id="startMusic">Start z muzyką ♫</button>
         <button class="ghost" id="startQuiet">Bez dźwięku</button>
+        <a class="ghost" href="./boom/">💥 Nowość: Demolka — rozwal miasto</a>
       </div>
     </div>
   </div>
