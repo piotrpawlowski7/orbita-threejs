@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#07060f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Orbita</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: #07060f; color: #f2eefc; overflow: hidden; overscroll-behavior: none; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+
+    #app { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .ui { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between;
+          padding: calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 22px); }
+    .title { font-size: 13px; letter-spacing: .32em; text-transform: uppercase; opacity: .55; }
+    h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; }
+    .hint { font-size: 14px; opacity: .6; text-align: center; transition: opacity .6s; }
+    .bar { display: flex; gap: 10px; justify-content: center; pointer-events: auto; margin-top: 14px; }
+    .bar button { appearance: none; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06);
+                  color: inherit; font: 600 14px/1 inherit; padding: 14px 18px; border-radius: 999px; min-width: 96px;
+                  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .bar button:active { transform: scale(.95); background: rgba(255,255,255,.14); }
+
+    /* Desktop: tylko telefon — pokaż scenę w ramce telefonu */
+    .desk { display: none; }
+    @media (min-width: 700px) and (pointer: fine) {
+      body { display: grid; place-items: center; }
+      #app { position: relative; inset: auto; width: 390px; height: 800px; max-height: 92vh; border-radius: 44px; overflow: hidden;
+             box-shadow: 0 0 0 10px #16141f, 0 0 0 11px #2a2738, 0 40px 120px rgba(120,80,255,.25); }
+      .desk { display: block; position: fixed; bottom: 18px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: .45; }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <div class="ui">
+      <div>
+        <div class="title">three.js · mobile</div>
+        <h1>Orbita</h1>
+      </div>
+      <div>
+        <div class="hint" id="hint">Przeciągnij, żeby obrócić · stuknij, żeby wybuchło</div>
+        <div class="bar">
+          <button id="shape">Kształt</button>
+          <button id="tilt">Żyroskop</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="desk">Ta strona jest zrobiona na telefon — otwórz ją na komórce 📱</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const app = document.getElementById('app');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setClearColor(0x07060f);
+    app.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x07060f, 0.06);
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
+    camera.position.set(0, 0, 9);
+
+    // Światła
+    scene.add(new THREE.AmbientLight(0x6655aa, 0.6));
+    const l1 = new THREE.PointLight(0xff5fa2, 60, 30); l1.position.set(4, 3, 5); scene.add(l1);
+    const l2 = new THREE.PointLight(0x4fd1ff, 60, 30); l2.position.set(-4, -3, 4); scene.add(l2);
+
+    // Główny obiekt
+    const group = new THREE.Group(); scene.add(group);
+    const shapes = [
+      () => new THREE.TorusKnotGeometry(1.3, 0.42, 220, 32),
+      () => new THREE.IcosahedronGeometry(1.8, 1),
+      () => new THREE.TorusGeometry(1.5, 0.55, 40, 120),
+      () => new THREE.OctahedronGeometry(1.9, 0),
+    ];
+    let shapeIdx = 0;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xb69cff, metalness: 0.55, roughness: 0.22, flatShading: false });
+    const mesh = new THREE.Mesh(shapes[0](), mat);
+    const wire = new THREE.LineSegments(new THREE.WireframeGeometry(mesh.geometry),
+      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.06 }));
+    group.add(mesh, wire);
+
+    // Gwiazdy / pył
+    const N = 1600;
+    const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), home = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const r = 3 + Math.random() * 9, t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
+      home[i*3] = pos[i*3] = r * Math.sin(p) * Math.cos(t);
+      home[i*3+1] = pos[i*3+1] = r * Math.sin(p) * Math.sin(t);
+      home[i*3+2] = pos[i*3+2] = r * Math.cos(p);
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+      const gr = g.createRadialGradient(16,16,0,16,16,16); gr.addColorStop(0,'#fff'); gr.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0,0,32,32); return new THREE.CanvasTexture(c); })();
+    const pMat = new THREE.PointsMaterial({ size: 0.09, map: dot, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, color: 0xd9ccff });
+    const stars = new THREE.Points(pGeo, pMat); scene.add(stars);
+
+    // Rozmiar
+    function resize() {
+      const w = app.clientWidth, h = app.clientHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.position.z = w / h < 0.7 ? 9.5 : 7.5;
+      camera.updateProjectionMatrix();
+    }
+    addEventListener('resize', resize); resize();
+
+    // Dotyk: przeciąganie = obrót z bezwładnością, stuknięcie = wybuch
+    let dragging = false, lx = 0, ly = 0, vx = 0.004, vy = 0.006, downAt = 0, moved = 0;
+    const el = renderer.domElement;
+    el.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; downAt = performance.now(); moved = 0; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      vy = dx * 0.006; vx = dy * 0.006; hideHint();
+    });
+    el.addEventListener('pointerup', e => {
+      dragging = false;
+      if (moved < 10 && performance.now() - downAt < 300) burst();
+    });
+
+    let pulse = 0;
+    function burst() {
+      hideHint();
+      pulse = 1;
+      for (let i = 0; i < N; i++) {
+        const x = pos[i*3], y = pos[i*3+1], z = pos[i*3+2], d = Math.hypot(x, y, z) || 1;
+        const f = 0.25 + Math.random() * 0.35;
+        vel[i*3] += x / d * f; vel[i*3+1] += y / d * f; vel[i*3+2] += z / d * f;
+      }
+      mat.color.setHSL(Math.random(), 0.75, 0.68);
+      navigator.vibrate?.(15);
+    }
+
+    document.getElementById('shape').onclick = () => {
+      shapeIdx = (shapeIdx + 1) % shapes.length;
+      mesh.geometry.dispose(); wire.geometry.dispose();
+      mesh.geometry = shapes[shapeIdx]();
+      wire.geometry = new THREE.WireframeGeometry(mesh.geometry);
+      pulse = 0.6; navigator.vibrate?.(10);
+    };
+
+    // Żyroskop (iOS wymaga zgody po geście użytkownika)
+    let tiltX = 0, tiltY = 0, tiltOn = false;
+    const tiltBtn = document.getElementById('tilt');
+    tiltBtn.onclick = async () => {
+      if (tiltOn) { tiltOn = false; tiltX = tiltY = 0; tiltBtn.textContent = 'Żyroskop'; return; }
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+          if (await DeviceOrientationEvent.requestPermission() !== 'granted') return;
+        }
+        tiltOn = true; tiltBtn.textContent = 'Żyroskop ✓';
+      } catch { tiltBtn.textContent = 'Brak żyroskopu'; }
+    };
+    addEventListener('deviceorientation', e => {
+      if (!tiltOn || e.beta == null) return;
+      tiltX = THREE.MathUtils.clamp((e.gamma || 0) / 45, -1, 1);
+      tiltY = THREE.MathUtils.clamp(((e.beta || 0) - 45) / 45, -1, 1);
+    });
+
+    const hint = document.getElementById('hint');
+    let hinted = false;
+    function hideHint() { if (!hinted) { hinted = true; hint.style.opacity = 0; } }
+
+    // Pętla
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+
+      if (!dragging) { vx += (0.004 - vx) * 0.02; vy += (0.006 - vy) * 0.02; }
+      group.rotation.x += vx; group.rotation.y += vy;
+
+      pulse *= 0.92;
+      const s = 1 + pulse * 0.25 + Math.sin(t * 1.6) * 0.02;
+      group.scale.setScalar(s);
+      wire.material.opacity = 0.06 + pulse * 0.4;
+
+      // Paralaksa kamery z żyroskopu
+      camera.position.x += (tiltX * 2.5 - camera.position.x) * 0.08;
+      camera.position.y += (-tiltY * 2.5 - camera.position.y) * 0.08;
+      camera.lookAt(0, 0, 0);
+
+      // Cząstki: sprężyna do domu + tłumienie
+      for (let i = 0; i < N * 3; i++) {
+        vel[i] += (home[i] - pos[i]) * 0.015;
+        vel[i] *= 0.9;
+        pos[i] += vel[i];
+      }
+      pGeo.attributes.position.needsUpdate = true;
+      stars.rotation.y = t * 0.03;
+
+      l1.position.x = Math.cos(t * 0.7) * 5; l1.position.z = Math.sin(t * 0.7) * 5;
+      l2.position.y = Math.sin(t * 0.5) * 4;
+
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
