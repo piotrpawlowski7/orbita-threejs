@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#03040a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Planeta</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: #03040a; color: #fff4ea; overflow: hidden; overscroll-behavior: none; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+
+    #app { position: fixed; inset: 0; overflow: hidden; }
+    #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    .ui { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between;
+          padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 10px); }
+    .glass { background: rgba(22,16,24,.5); border: 1px solid rgba(255,255,255,.11);
+             backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); }
+
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .back { pointer-events: auto; display: inline-block; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 99px; opacity: .8; }
+    .kicker { font-size: 11px; letter-spacing: .34em; text-transform: uppercase; opacity: .55; font-weight: 700; margin-top: 10px; }
+    .pct { font-weight: 900; line-height: 1; letter-spacing: -.04em; margin-top: 2px; font-variant-numeric: tabular-nums;
+           background: linear-gradient(180deg, #fff3c4, #ff7a2e 70%, #e8311a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .pct b { font-size: 46px; } .pct span { font-size: 22px; }
+    .bar { width: 150px; height: 5px; border-radius: 5px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 6px; }
+    .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffb340, #ff3d1f); box-shadow: 0 0 10px #ff5a2a; transition: width .3s; }
+    .right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .hud { font: 600 11px ui-monospace, "SF Mono", Menlo, monospace; padding: 5px 9px; border-radius: 99px; opacity: .7; font-variant-numeric: tabular-nums; }
+    .loss small { display: block; font-size: 10px; letter-spacing: .25em; text-transform: uppercase; opacity: .55; font-weight: 700; }
+    .loss b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; color: #ffd2a8; text-shadow: 0 0 14px rgba(255,120,40,.5); }
+
+    #pops { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .pop { position: absolute; left: 50%; top: 31%; font-size: min(40px, 10vw); font-weight: 900; letter-spacing: -.02em; white-space: nowrap;
+           background: linear-gradient(180deg, #fffbe0, #ffb03a 55%, #ff4a1c); -webkit-background-clip: text; background-clip: text; color: transparent;
+           filter: drop-shadow(0 4px 14px rgba(255,80,20,.55)); animation: pop 1.7s cubic-bezier(.2,.9,.3,1) forwards; }
+    .pop.big { font-size: min(46px, 10.5vw); }
+    .pop.warn { font-size: 20px; top: 22%; background: none; color: #ffe2c4; filter: drop-shadow(0 2px 8px #000); }
+    .pop.nuke { font-size: min(46px, 10.5vw); background: linear-gradient(180deg, #ffffff, #fff08a 50%, #ff9a1c); -webkit-background-clip: text; background-clip: text; }
+    @keyframes pop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-8deg); }
+      14% { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(2deg); }
+      26% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+      75% { opacity: 1; transform: translate(-50%, -64%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -90%) scale(.92); }
+    }
+
+    .hint { font-size: 13px; text-align: center; opacity: 0; transition: opacity .6s; margin-bottom: 8px; text-shadow: 0 1px 8px #000, 0 0 2px #000; padding: 0 8px; }
+    .row { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 8px; pointer-events: auto; }
+    .chip { height: 36px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 650; transition: background .2s, box-shadow .2s; }
+    .chip.ico { width: 36px; padding: 0; display: grid; place-items: center; font-size: 15px; }
+    .chip.on { background: rgba(255,110,50,.45); box-shadow: 0 0 16px rgba(255,100,40,.55); border-color: rgba(255,200,160,.4); }
+    button:active { transform: scale(.94); }
+
+    .card { border-radius: 18px; padding: 6px 12px; margin-bottom: 8px; pointer-events: auto; transition: opacity .25s, transform .25s, max-height .3s; max-height: 140px; overflow: hidden; }
+    .card.hide { opacity: 0; transform: translateY(10px); max-height: 0; padding: 0 12px; margin-bottom: 0; pointer-events: none; }
+    .card label { display: grid; grid-template-columns: 78px 1fr 76px; align-items: center; gap: 8px; height: 36px; transition: opacity .2s; }
+    .card label.off { opacity: .28; pointer-events: none; }
+    .card span { font-size: 12px; font-weight: 650; opacity: .75; }
+    .card b { font-size: 13px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; color: #ffd7b0; }
+    input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; background: transparent; --p: 50%; touch-action: pan-x; }
+    input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(90deg, #ff7a2e var(--p), rgba(255,255,255,.14) var(--p)); }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; margin-top: -8px; box-shadow: 0 0 0 4px rgba(255,122,46,.35), 0 0 14px rgba(255,100,40,.8); }
+    input[type=range]::-moz-range-track { height: 6px; border-radius: 6px; background: rgba(255,255,255,.14); }
+    input[type=range]::-moz-range-progress { height: 6px; border-radius: 6px; background: #ff7a2e; }
+    input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 14px rgba(255,100,40,.8); }
+
+    .weapons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 4px; border-radius: 20px; pointer-events: auto; }
+    .weapons button { height: 56px; border-radius: 16px; font-size: 11.5px; font-weight: 700; opacity: .62; transition: all .2s; }
+    .weapons button span { display: block; font-size: 21px; line-height: 1.1; margin-bottom: 2px; }
+    .weapons button.on { opacity: 1; background: linear-gradient(180deg, rgba(255,140,60,.55), rgba(230,50,30,.45)); box-shadow: 0 0 18px rgba(255,90,30,.5), inset 0 0 0 1px rgba(255,210,170,.35); }
+
+    #toast { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 118px); transform: translate(-50%, -10px); opacity: 0;
+             padding: 9px 15px; border-radius: 99px; font-size: 13px; font-weight: 650; transition: all .35s; pointer-events: none; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    #intro { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; text-align: center;
+             padding: 0 24px calc(env(safe-area-inset-bottom) + 30px);
+             background: linear-gradient(to top, rgba(7,6,13,.97) 0%, rgba(7,6,13,.8) 45%, rgba(7,6,13,0) 75%); transition: opacity .6s, visibility .6s; }
+    #intro.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+    #intro .big { font-size: 60px; font-weight: 900; letter-spacing: -.045em; line-height: .95;
+                  background: linear-gradient(180deg, #fff6c8, #ffa53a 45%, #ff3b1c 80%); -webkit-background-clip: text; background-clip: text; color: transparent;
+                  filter: drop-shadow(0 6px 30px rgba(255,80,20,.45)); }
+    #intro p { opacity: .78; font-size: 15px; line-height: 1.45; margin: 12px auto 0; max-width: 330px; }
+    #intro ul { list-style: none; margin: 18px auto 0; max-width: 320px; text-align: left; font-size: 14px; display: grid; gap: 8px; }
+    #intro li { display: flex; gap: 10px; align-items: center; opacity: .88; }
+    #intro li i { font-style: normal; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.08); flex: none; }
+    .cta { margin-top: 24px; height: 56px; border-radius: 99px; font-size: 17px; font-weight: 800; color: #fff;
+           background: linear-gradient(100deg, #ffb340, #ff5a2a 50%, #e8261a); box-shadow: 0 10px 40px rgba(255,80,30,.45); }
+
+    .weapons { display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+    .weapons::-webkit-scrollbar { display: none; }
+    .weapons button { flex: 0 0 64px; scroll-snap-align: start; }
+    .pct b { font-size: 38px; } .pct span { font-size: 15px; margin-left: 4px; opacity: .8; }
+    .card { max-height: 160px; }
+    .card label { grid-template-columns: 74px 1fr 84px; }
+    .card .btns { display: flex; gap: 6px; padding: 4px 0 6px; }
+    .card .btns button { flex: 1; height: 34px; border-radius: 12px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,.08); }
+    .card .btns button.on { background: rgba(255,110,50,.4); }
+    .stat { display: flex; gap: 12px; }
+    #worldp label:first-child input { --c: #3aa0ff; }
+    .desk { display: none; }
+    @media (min-width: 700px) and (pointer: fine) {
+      body { display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #2a1410, #03040a 70%); }
+      #app { position: relative; inset: auto; width: 390px; height: 844px; max-height: 92vh; border-radius: 48px;
+             box-shadow: 0 0 0 10px #1a1414, 0 0 0 11px #3a2a26, 0 40px 140px rgba(255,90,40,.28); }
+      .desk { display: block; position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: .45; }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="c"></canvas>
+    <div class="ui">
+      <header>
+        <div>
+          <a class="back glass" href="../">‹ GPU Lab</a>
+          <div class="kicker">Planeta · ludność</div>
+          <div class="pct"><b id="popn">8,10 mld</b></div>
+          <div class="bar"><i id="bar" style="width:100%"></i></div>
+        </div>
+        <div class="right">
+          <div class="hud glass" id="fps">– fps</div>
+          <div class="loss"><small>Miasta</small><b id="cities">–</b></div>
+          <div class="loss"><small>Energia</small><b id="ener">0 t TNT</b></div>
+        </div>
+      </header>
+      <footer>
+        <div class="hint" id="hint"></div>
+        <div class="row">
+          <button id="repair" class="chip glass">⟲ Napraw</button>
+          <button id="slow" class="chip glass ico" aria-label="Zwolnij czas">⏱</button>
+          <button id="snd" class="chip glass ico" aria-label="Dźwięk">🔊</button>
+          <button id="wbtn" class="chip glass ico" aria-label="Świat">🌐</button>
+          <button id="cfg" class="chip glass ico on" aria-label="Parametry">⚙︎</button>
+        </div>
+        <div id="params" class="card glass"></div>
+        <div id="worldp" class="card glass hide">
+          <label><span>Morze</span><input id="sea" type="range" min="-0.25" max="0.15" step="0.005" value="0" /><b id="vSea"></b></label>
+          <label><span>Dzień</span><input id="day" type="range" min="0" max="10" step="1" value="2" /><b id="vDay"></b></label>
+          <div class="btns"><button id="clouds" class="on">☁️ Chmury</button><button id="tilt" class="on">🛩 Horyzont</button><button id="newp">🎲 Nowa planeta</button></div>
+        </div>
+        <nav class="weapons glass" id="weapons"></nav>
+      </footer>
+    </div>
+    <div id="pops"></div>
+    <div id="toast" class="glass"></div>
+    <div id="intro">
+      <div class="big">PLANETA</div>
+      <p>Cała planeta: kontynenty, oceany, 300 miast i 8 miliardów ludzi. Dziesięć sposobów, żeby to wszystko zepsuć.</p>
+      <ul>
+        <li><i>👆</i>Stuknij — odpal, przytrzymaj — zobacz zasięg</li>
+        <li><i>🌍</i>Przeciągnij — obróć glob, uszczypnij — zbliż aż do miast</li>
+        <li><i>🧪</i>Łącz: podnieś morze i przetnij ląd laserem, wulkan w oceanie, dziura obok asteroid…</li>
+        <li><i>🌐</i>Panel świata: poziom morza, dzień i noc, nowa planeta</li>
+      </ul>
+      <button class="cta" id="start">Zaczynamy 🌍</button>
+    </div>
+  </div>
+  <div class="desk">Zrobione na telefon 📱 · na komputerze: klik = broń, przeciągnij = obrót, kółko = zoom</div>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
