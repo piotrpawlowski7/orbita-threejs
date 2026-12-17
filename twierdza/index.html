@@ -36,7 +36,8 @@
   .primary { background: linear-gradient(180deg, var(--acc2), var(--acc)); color: #2a1205; border: 0; box-shadow: 0 6px 18px rgba(255, 138, 61, .35); }
   .primary:disabled { box-shadow: none; }
   #startw { flex: 1; }
-  #speed { min-width: 58px; }
+  #speed { min-width: 58px; font-variant-numeric: tabular-nums; }
+  #speed.fast { color: var(--gold); border-color: rgba(255, 209, 102, .5); }
   #next { color: var(--mut); font-size: 12.5px; min-height: 16px; }
   #next b { color: var(--txt); }
   #hint { color: var(--acc2); font-size: 12px; min-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -85,7 +86,22 @@
 
   #ov { position: fixed; inset: 0; display: none; place-items: center; background: rgba(6, 8, 12, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 10; padding: 16px; }
   #ov.show { display: grid; }
-  #ov .box { max-width: 430px; width: 100%; padding: 22px 20px; text-align: center; max-height: 100%; overflow: auto; }
+  #ov .box { max-width: 430px; width: 100%; padding: 22px 20px 0; text-align: center; max-height: 100%; overflow: auto; overscroll-behavior: contain; }
+  #ov .foot { position: sticky; bottom: 0; margin: 4px -20px 0; padding: 14px 20px 18px; background: linear-gradient(rgba(20, 24, 31, 0), #14181f 32%); }
+  @media (max-height: 760px) {
+    #ov { padding: 10px; }
+    #ov .box { padding-top: 16px; }
+    #ov h1 { font-size: 25px; }
+    #ov .sub { margin-bottom: 10px; }
+    #ov ul { font-size: 12.5px; line-height: 1.35; margin-bottom: 10px; }
+    #ov .legend { gap: 6px 8px; margin-bottom: 10px; }
+    #ov .legend canvas { width: 32px; height: 32px; }
+    #ov .legend div { font-size: 11px; }
+    #ov .legend b { font-size: 12px; }
+    #ov .ddesc { margin-bottom: 4px; }
+    #ov .foot { padding-top: 10px; padding-bottom: 12px; }
+    #ov .big { padding: 12px; }
+  }
   #ov h1 { margin: 0 0 4px; font-size: 30px; }
   #ov .sub { color: var(--mut); margin: 0 0 14px; font-weight: 700; }
   #ov ul { text-align: left; padding-left: 18px; margin: 0 0 14px; color: #d6dbe3; line-height: 1.45; font-size: 13.5px; }
@@ -94,7 +110,7 @@
   #ov .legend b { display: block; color: var(--txt); font-size: 13px; }
   #ov .legend canvas { width: 42px; height: 42px; display: block; margin: 0 auto 4px; }
   #ov .big { width: 100%; padding: 14px; font-size: 17px; border-radius: 14px; }
-  #ov .keys { color: var(--mut); font-size: 11.5px; margin: 12px 0 0; }
+  #ov .keys { color: var(--mut); font-size: 11.5px; margin: 6px 0 0; }
   #ov .res { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 18px; }
   #ov .res div { padding: 10px 6px; border-radius: 12px; background: rgba(255, 255, 255, .05); font-size: 12px; color: var(--mut); }
   #ov .res b { display: block; font-size: 20px; color: var(--txt); }
@@ -177,7 +193,7 @@
   </main>
   <footer id="dock">
     <div class="acts">
-      <button class="btn" id="speed" title="Prędkość (F)">1×</button>
+      <button class="btn" id="speed" title="Tempo gry: 1× / 2× / 4× (F)">1×</button>
       <button class="btn primary" id="startw" title="Start fali (Spacja)">▶ Start fali 1</button>
     </div>
     <div id="next"></div>
@@ -1186,6 +1202,7 @@ function updateHud() {
   $('dico').textContent = S.D.icon;
   $('dico').parentElement.title = `Poziom: ${S.D.name} · fala ${S.wave}/${WAVES.length}`;
   $('speed').textContent = `${speed}×`;
+  $('speed').classList.toggle('fast', speed > 1);
   $('snd').textContent = muted ? '🔇' : '🔊';
   const sw = $('startw');
   sw.disabled = S.waveActive || !!S.over || S.wave >= WAVES.length;
@@ -1274,7 +1291,8 @@ function doSell() {
   select(null);
 }
 function onStart() { if (!playing) return; sfx.init(); if (startWave(S)) pending = null; }
-const toggleSpeed = () => { speed = speed === 1 ? 2 : 1; };
+const SPEEDS = [1, 2, 4];
+const toggleSpeed = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; };
 const toggleMute = () => { muted = !muted; };
 
 // ---------- overlays ----------
@@ -1303,11 +1321,11 @@ function showIntro() {
       h('li', null, 'Stawiaj wieże na trawie. Kliknij wieżę, by ją ulepszyć (do poziomu 3) albo sprzedać (zwrot 70%).'),
       h('li', null, 'Co dwie fale dostajesz nową broń: Teslę, Laser i Rakiety.'),
       h('li', null, 'Wieże stojące obok siebie tworzą kombinacje, np. Mróz + Armata = Kruszenie. Pełna lista pod 🔗.')),
+    ...diffPicker(),
     h('div', { class: 'legend' }, TOWER_KEYS.map((k) => h('div', null, iconCanvas(k, 42), h('b', null, `${TOWERS[k].name} · ${TOWERS[k].cost} 🪙`), TOWERS[k].role,
       TOWERS[k].unlock ? h('small', null, `od fali ${TOWERS[k].unlock + 1}`) : null))),
-    ...diffPicker(),
-    play,
-    h('p', { class: 'keys' }, 'Skróty: 1–6 — wieże · Spacja — fala · F — prędkość · U / S — ulepsz / sprzedaj · K — kombinacje · Esc — anuluj'));
+    h('p', { class: 'keys' }, 'Skróty: 1–6 — wieże · Spacja — fala · F — tempo 1×/2×/4× · U / S — ulepsz / sprzedaj · K — kombinacje · Esc — anuluj'),
+    h('div', { class: 'foot' }, play));
 }
 function showCombos() {
   if (!playing || S.over) return;
@@ -1318,7 +1336,7 @@ function showCombos() {
     h('p', { class: 'sub' }, `Postaw dwie wieże obok siebie (po skosie też). Odkryte: ${S.found.size}/${COMBOS.length}`),
     h('div', { class: 'cl' }, COMBOS.map((k) => h('div', { class: S.found.has(k.id) ? 'got' : '' }, iconCanvas(k.a, 26), iconCanvas(k.b, 26),
       h('span', null, h('b', null, `${S.found.has(k.id) ? '✓ ' : ''}${k.name}`), k.desc)))),
-    back);
+    h('div', { class: 'foot' }, back));
 }
 function showEnd(win) {
   const D = S.D;
@@ -1337,7 +1355,7 @@ function showEnd(win) {
       h('div', null, h('b', null, S.towers.length), plural(S.towers.length, 'wieża', 'wieże', 'wież'))),
     h('p', { class: 'sub' }, `Odkryte kombinacje: ${S.found.size}/${COMBOS.length}`),
     ...diffPicker(),
-    again);
+    h('div', { class: 'foot' }, again));
 }
 function restart() {
   S = newGame(diff);
@@ -1408,8 +1426,8 @@ function frame(now) {
   if (playing && !S.over && !ovOpen) { // an open overlay pauses the game
     acc += real * speed;
     let n = 0;
-    while (acc >= DT && n < 10) { step(S, DT); acc -= DT; n++; }
-    if (n === 10) acc = 0;
+    while (acc >= DT && n < 16) { step(S, DT); acc -= DT; n++; } // 4× at 30 fps still keeps up
+    if (n === 16) acc = 0;
   }
   if (selected && !S.towers.includes(selected)) select(null);
   handleEvents();
