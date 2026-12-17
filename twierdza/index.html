@@ -39,7 +39,7 @@
   #speed { min-width: 58px; }
   #next { color: var(--mut); font-size: 12.5px; min-height: 16px; }
   #next b { color: var(--txt); }
-  #hint { color: var(--acc2); font-size: 12px; min-height: 15px; }
+  #hint { color: var(--acc2); font-size: 12px; min-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   #cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
   .card { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto auto; column-gap: 7px; align-items: center; text-align: left;
@@ -116,6 +116,14 @@
   #ov .cl span { margin-left: 4px; }
   #ov .cl b { display: block; color: var(--txt); font-size: 13px; }
   #ov .cl .got { background: rgba(255, 209, 102, .1); box-shadow: 0 0 0 1px rgba(255, 209, 102, .3) inset; }
+  #ov .diffs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 2px 0 6px; }
+  #ov .diffs button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 7px; border-radius: 11px;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, .04); font-weight: 800; font-size: 12.5px; }
+  #ov .diffs button span { font-size: 19px; line-height: 1.1; }
+  #ov .diffs button.on { border-color: var(--acc); background: rgba(255, 138, 61, .16); box-shadow: 0 0 0 2px rgba(255, 138, 61, .4) inset; }
+  #ov .diffs button.won::after { content: '✓'; position: absolute; top: 3px; right: 6px; color: var(--ok); font-size: 11px; }
+  #ov .ddesc { color: var(--mut); font-size: 12px; margin: 0 0 14px; min-height: 16px; }
+  #ov .dlabel { color: var(--mut); font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 6px; text-align: left; }
   #ov .legend small { display: block; color: var(--acc2); font-weight: 700; }
 
   #cards { grid-template-columns: repeat(3, 1fr); }
@@ -156,7 +164,7 @@
     <a class="back glass" href="../" title="GPU Lab">‹</a>
     <div class="stat lives glass" id="slives">❤️ <b id="lives">20</b></div>
     <div class="stat gold glass">🪙 <b id="gold">0</b></div>
-    <div class="stat glass"><small>Fala</small> <b id="wave">0/12</b></div>
+    <div class="stat glass"><small id="dico">Fala</small> <b id="wave">0/12</b></div>
     <div class="spacer"></div>
     <button class="ib glass" id="cmbb" title="Kombinacje (K)">🔗</button>
     <button class="ib glass" id="snd" title="Dźwięk (M)">🔊</button>
@@ -190,7 +198,7 @@
 /*CORE-START*/
 // ===================== game rules (no DOM: also runs headless for balance tests) =====================
 const COLS = 14, ROWS = 9;
-const START_GOLD = 130, START_LIVES = 20, SELL_RATE = 0.7, MAX_LEVEL = 3, BOSS_LEAK = 3;
+const SELL_RATE = 0.7, MAX_LEVEL = 3;
 // tile coordinates of the road's corners: spawn off-screen left, castle on the last tile at the right
 const WAYPOINTS = [[-1, 1], [3, 1], [3, 6], [6, 6], [6, 2], [10, 2], [10, 7], [13, 7]];
 
@@ -261,6 +269,18 @@ const WAVES = [
 ];
 const hpScale = (w) => 1 + 0.12 * (w - 1) + 0.024 * (w - 1) ** 2;
 const waveBonus = (w) => 15 + 3 * w;
+// difficulty: multipliers on enemy HP / speed / numbers / gold, plus lives and what a boss costs when it gets through
+const DIFFS = {
+  easy: { name: 'Łatwy', icon: '🌱', desc: 'na rozgrzewkę · 20 żyć · boss zabiera 3', hp: 1, boss: 1, speed: 1, count: 1, gold: 1, lives: 20, startGold: 130, bossLeak: 3 },
+  normal: { name: 'Średni', icon: '⚔️', desc: 'więcej i twardszych wrogów · 20 żyć · boss zabiera 4', hp: 1.2, boss: 1.35, speed: 1.03, count: 1.1, gold: 0.95, lives: 20, startGold: 130, bossLeak: 4 },
+  hard: { name: 'Trudny', icon: '🔥', desc: 'bez kombinacji ani rusz · 15 żyć · boss zabiera 5', hp: 1.4, boss: 1.6, speed: 1.05, count: 1.2, gold: 0.95, lives: 15, startGold: 130, bossLeak: 5 },
+  hell: { name: 'Koszmar', icon: '💀', desc: 'dla mistrzów · 10 żyć · boss u bram = koniec gry', hp: 1.6, boss: 1.5, speed: 1.1, count: 1.3, gold: 0.9, lives: 10, startGold: 130, bossLeak: 10 },
+};
+const DIFF_KEYS = Object.keys(DIFFS);
+// harder modes bite gradually: waves 1-2 are the same everywhere, full strength from wave 8
+const ramp = (w) => Math.min(1, Math.max(0, (w - 2) / 6));
+const dmul = (k, w, lo = 0) => 1 + (k - 1) * Math.max(lo, ramp(w));
+const waveCount = (D, type, count, w) => (type === 'boss' ? count : Math.round(count * dmul(D.count, w)));
 
 const PATH = (() => {
   const pts = WAYPOINTS.map(([c, r]) => ({ x: c + 0.5, y: r + 0.5 }));
@@ -292,8 +312,9 @@ function pathPos(d) {
   return { x: g.a.x + g.dx * t, y: g.a.y + g.dy * t, dx: g.dx, dy: g.dy };
 }
 
-function newGame() {
-  return { gold: START_GOLD, lives: START_LIVES, wave: 0, waveActive: false, waveT: 0, queue: [], enemies: [], towers: [], shots: [],
+function newGame(diff = 'normal') {
+  const D = DIFFS[diff] || DIFFS.normal;
+  return { diff, D, gold: D.startGold, lives: D.lives, wave: 0, waveActive: false, waveT: 0, queue: [], enemies: [], towers: [], shots: [],
     ev: [], time: 0, over: null, kills: 0, leaks: 0, earned: 0, uid: 0,
     unlocked: new Set(TOWER_KEYS.filter((k) => !TOWERS[k].unlock)), found: new Set(), links: [] };
 }
@@ -360,21 +381,25 @@ function startWave(S) {
   if (S.waveActive || S.over || S.wave >= WAVES.length) return false;
   S.wave++; S.waveActive = true; S.waveT = 0;
   const q = [];
-  for (const [type, count, gap, delay = 0] of WAVES[S.wave - 1]) for (let i = 0; i < count; i++) q.push({ t: delay + i * gap, type });
+  for (const [type, count, gap, delay = 0] of WAVES[S.wave - 1]) {
+    const n = waveCount(S.D, type, count, S.wave), g = gap / Math.sqrt(dmul(S.D.count, S.wave)); // harder: more enemies, packed tighter
+    for (let i = 0; i < n; i++) q.push({ t: delay + i * g, type });
+  }
   S.queue = q.sort((a, b) => a.t - b.t);
   S.ev.push({ type: 'waveStart', wave: S.wave, boss: !!BOSSES[S.wave] });
   return true;
 }
-function waveGroups(w) {
+function waveGroups(S, w) {
   const m = new Map();
-  for (const [type, count] of WAVES[w - 1] || []) m.set(type, (m.get(type) || 0) + count);
+  for (const [type, count] of WAVES[w - 1] || []) m.set(type, (m.get(type) || 0) + waveCount(S.D, type, count, w));
   return [...m].map(([type, count]) => ({ type, count, name: type === 'boss' ? BOSSES[w].name : ENEMIES[type].name }));
 }
 function spawn(S, type) {
   const D = ENEMIES[type], B = type === 'boss' ? BOSSES[S.wave] : null;
-  const hp = B ? B.hp : Math.round(D.hp * hpScale(S.wave));
+  const X = S.D, w = S.wave, hp = Math.round(B ? B.hp * dmul(X.boss, w, 0.5) : D.hp * hpScale(w) * dmul(X.hp, w));
   const p = pathPos(0);
-  const e = { id: ++S.uid, type, name: B ? B.name : D.name, hp, maxHp: hp, speed: D.speed, armor: D.armor || 0, gold: B ? B.gold : D.gold,
+  const e = { id: ++S.uid, type, name: B ? B.name : D.name, hp, maxHp: hp, speed: D.speed * dmul(X.speed, w), armor: D.armor || 0,
+    gold: Math.max(1, Math.round((B ? B.gold : D.gold) * X.gold)),
     r: D.r, slowRes: D.slowRes || 0, boss: !!B, d: 0, slow: 0, slowT: 0, incoming: 0, flash: 0, x: p.x, y: p.y, dx: p.dx, dy: p.dy, dead: false };
   S.enemies.push(e);
   if (B) S.ev.push({ type: 'boss', e });
@@ -459,7 +484,7 @@ function step(S, dt) {
     const p = pathPos(e.d);
     e.x = p.x; e.y = p.y; e.dx = p.dx; e.dy = p.dy;
     if (e.d >= PATH.len) {
-      const n = e.boss ? BOSS_LEAK : 1;
+      const n = e.boss ? S.D.bossLeak : 1;
       e.dead = true; e.leaked = true; S.lives -= n; S.leaks++; S.ev.push({ type: 'leak', e, n });
     }
   }
@@ -540,7 +565,7 @@ function step(S, dt) {
   if (S.lives <= 0) { S.lives = 0; S.over = 'lose'; S.ev.push({ type: 'lose' }); return; }
   if (S.waveActive && !S.queue.length && !S.enemies.length) {
     S.waveActive = false;
-    const last = S.wave >= WAVES.length, bonus = last ? 0 : waveBonus(S.wave);
+    const last = S.wave >= WAVES.length, bonus = last ? 0 : Math.round(waveBonus(S.wave) * S.D.gold);
     S.gold += bonus; S.earned += bonus;
     S.ev.push({ type: 'waveEnd', wave: S.wave, bonus });
     for (const k of TOWER_KEYS) if (TOWERS[k].unlock === S.wave) { S.unlocked.add(k); S.ev.push({ type: 'unlock', k }); }
@@ -568,8 +593,13 @@ const V = { T: 40, rot: false, dpr: 1, W: 0, H: 0, bg: null };
 const TRIM = ['#8f887e', '#cfd8e3', '#ffd166'];
 const ECOL = { grunt: ['#d9603b', '#6e2612'], runner: ['#f2c14e', '#7a560c'], brute: ['#8d96a3', '#363b43'], swarm: ['#a970e3', '#43206a'], boss: ['#b3162d', '#3a060e'] };
 const FX = { parts: [], rings: [], texts: [], bolts: [], shake: 0, castle: 0, bad: null };
-let S = newGame();
-let speed = 1, muted = false, playing = false, ovOpen = true, ovKind = 'intro', ghostHint = '';
+let S = newGame('normal');
+let speed = 1, muted = false, playing = false, ovOpen = true, ovKind = 'intro', ghostHint = '', tipShown = false;
+const store = { // only this browser's localStorage: chosen difficulty and which levels were beaten
+  get(k, d) { try { const v = localStorage.getItem('twierdza.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('twierdza.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+};
+let diff = DIFFS[store.get('diff', 'normal')] ? store.get('diff', 'normal') : 'normal';
 const newCards = new Set();
 let buildType = null, selected = null, hover = null, pending = null, upHover = false, sellArm = false, sellTimer = 0, touchMode = false;
 
@@ -858,9 +888,26 @@ function draw(time) {
   applyBase(ctx, ox, oy);
 
   const cur = touchMode ? pending : hover;
-  if (buildType) { // placement grid
-    ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 1;
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (canBuild(S, c, r)) ctx.strokeRect(c * s + 3, r * s + 3, s - 6, s - 6);
+  comboTiles = 0;
+  if (buildType) { // placement grid; tiles next to a partner tower glow in that combo's colour
+    ctx.lineWidth = 1;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      if (!canBuild(S, c, r)) continue;
+      const cc = combosAt(S, buildType, c, r);
+      if (cc.length) {
+        comboTiles++;
+        ctx.fillStyle = `rgba(${cc[0].k.col},${0.1 + 0.08 * pulse})`; ctx.fillRect(c * s + 3, r * s + 3, s - 6, s - 6);
+        ctx.strokeStyle = `rgba(${cc[0].k.col},.6)`;
+      } else ctx.strokeStyle = 'rgba(255,255,255,.13)';
+      ctx.strokeRect(c * s + 3, r * s + 3, s - 6, s - 6);
+    }
+    for (const t of S.towers) {
+      const k = combosFor(buildType, t.type)[0];
+      if (!k) continue;
+      ctx.strokeStyle = `rgba(${k.col},${0.45 + 0.4 * pulse})`; ctx.lineWidth = Math.max(1.5, s * 0.05);
+      rr(ctx, t.c * s + 1, t.r * s + 1, s - 2, s - 2, s * 0.16); ctx.stroke();
+    }
   }
   if (FX.bad && FX.bad.t > 0) { ctx.fillStyle = `rgba(255,70,70,${FX.bad.t * 1.2})`; ctx.fillRect(FX.bad.c * s, FX.bad.r * s, s, s); }
 
@@ -896,7 +943,8 @@ function draw(time) {
     ctx.globalAlpha = 0.6; drawTower(ctx, buildType, 1, (ghost.c + 0.5) * s, (ghost.r + 0.5) * s, s, -Math.PI / 4, 0, time); ctx.globalAlpha = 1;
     const gc = combosAt(S, buildType, ghost.c, ghost.r);
     for (const { k, u } of gc) drawLink(ghost.c + 0.5, ghost.r + 0.5, u.x, u.y, k.col, time, 0.55 + 0.35 * Math.sin(time * 6));
-    ghostHint = [...new Set(gc.map((x) => x.k.name))].join(' + ');
+    const ks = [...new Set(gc.map((x) => x.k))];
+    ghostHint = ks.length === 1 ? `🔗 ${ks[0].name}: ${ks[0].desc}` : ks.length ? `🔗 ${ks.map((k) => k.name).join(' + ')}` : '';
   }
   for (const e of S.enemies) drawEnemy(ctx, e, s, time);
   for (const t of S.towers) { // laser beams
@@ -983,6 +1031,8 @@ function draw(time) {
   ctx.globalAlpha = 1;
 }
 
+let comboTiles = 0;
+const partnersOf = (type) => [...new Set(COMBOS.filter((k) => k.a === type || k.b === type).map((k) => TOWERS[k.a === type ? k.b : k.a].name))];
 function drawLink(x0, y0, x1, y1, col, time, alpha) {
   const s = V.T;
   ctx.setLineDash([s * 0.09, s * 0.07]); ctx.lineDashOffset = -time * s * 0.5;
@@ -1094,7 +1144,7 @@ function toast(text) { const t = $('toast'); t.textContent = text; t.classList.a
 function banner(text, boss) { const b = $('banner'); b.textContent = text; b.className = ''; void b.offsetWidth; b.className = 'go' + (boss ? ' boss' : ''); }
 function summary(w) {
   const out = [];
-  waveGroups(w).forEach((g, i) => { if (i) out.push(' · '); out.push(g.type === 'boss' ? h('b', null, `👑 ${g.name}`) : `${g.count}× ${g.name}`); });
+  waveGroups(S, w).forEach((g, i) => { if (i) out.push(' · '); out.push(g.type === 'boss' ? h('b', null, `👑 ${g.name}`) : `${g.count}× ${g.name}`); });
   return out;
 }
 function statRows(t) {
@@ -1126,13 +1176,15 @@ function updateHud() {
   $('bossbar').classList.toggle('show', !!boss);
   if (boss) { $('bname').textContent = `👑 ${boss.name}`; $('bhp').textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`; $('bfill').style.width = `${(boss.hp / boss.maxHp) * 100}%`; }
   const key = [S.gold, S.lives, S.wave, S.waveActive, S.over, buildType, selected && selected.id, selected && selected.level, selected && selected.kills, speed, muted,
-    S.enemies.length + S.queue.length, sellArm, touchMode, S.unlocked.size, S.links.length, newCards.size, ghostHint].join('|');
+    S.enemies.length + S.queue.length, sellArm, touchMode, S.unlocked.size, S.links.length, newCards.size, ghostHint, comboTiles > 0, S.diff].join('|');
   if (key === hudKey) return;
   hudKey = key;
   $('gold').textContent = S.gold;
   $('lives').textContent = S.lives;
   $('slives').classList.toggle('low', S.lives <= 5 && S.lives > 0);
   $('wave').textContent = `${S.wave}/${WAVES.length}`;
+  $('dico').textContent = S.D.icon;
+  $('dico').parentElement.title = `Poziom: ${S.D.name} · fala ${S.wave}/${WAVES.length}`;
   $('speed').textContent = `${speed}×`;
   $('snd').textContent = muted ? '🔇' : '🔊';
   const sw = $('startw');
@@ -1140,9 +1192,11 @@ function updateHud() {
   sw.textContent = S.waveActive ? `Fala ${S.wave} trwa…` : S.wave >= WAVES.length ? 'Koniec' : `▶ Start fali ${S.wave + 1}`;
   $('next').replaceChildren(...(S.waveActive ? ['Pozostało wrogów: ', h('b', null, S.enemies.length + S.queue.length)]
     : S.wave < WAVES.length ? ['Następna: ', ...summary(S.wave + 1)] : []));
+  const how = touchMode ? 'Stuknij pole: podgląd zasięgu · stuknij jeszcze raz: postaw' : 'Kliknij pole przy drodze · PPM lub Esc: anuluj';
   $('hint').textContent = buildType
-    ? ghostHint ? `🔗 Kombinacja: ${ghostHint}` : touchMode ? 'Stuknij pole: podgląd zasięgu · stuknij jeszcze raz: postaw' : 'Kliknij pole przy drodze · PPM lub Esc: anuluj'
+    ? ghostHint || (S.towers.length < 2 ? how : `🔗 Łączy się z: ${partnersOf(buildType).join(' · ')}${comboTiles ? ' — kolorowe pola dają kombinację' : ''}`)
     : selected || S.towers.length ? '' : 'Wybierz wieżę i postaw ją na trawie przy drodze';
+  if (buildType && comboTiles && !tipShown) { tipShown = true; toast('💡 Kolorowe pola = kombinacja z sąsiednią wieżą'); }
   for (const el of document.querySelectorAll('.card')) {
     const k = el.dataset.t;
     const lock = !S.unlocked.has(k);
@@ -1227,19 +1281,31 @@ const toggleMute = () => { muted = !muted; };
 function iconCanvas(type, size) { const c = h('canvas'); paintIcon(c, type, 1, size); return c; }
 function openOv(kind, ...kids) { $('ovbox').replaceChildren(...kids); $('ov').classList.add('show'); ovOpen = true; ovKind = kind; }
 function closeOv() { $('ov').classList.remove('show'); ovOpen = false; hudKey = ''; }
+function diffPicker() {
+  const won = store.get('won', []), desc = h('p', { class: 'ddesc' });
+  const btns = DIFF_KEYS.map((k) => {
+    const b = h('button', { class: won.includes(k) ? 'won' : '', data: { d: k }, title: won.includes(k) ? 'Ukończony' : '' }, h('span', null, DIFFS[k].icon), DIFFS[k].name);
+    b.onclick = () => { diff = k; store.set('diff', k); sync(); };
+    return b;
+  });
+  const sync = () => { for (const b of btns) b.classList.toggle('on', b.dataset.d === diff); desc.textContent = DIFFS[diff].desc; };
+  sync();
+  return [h('p', { class: 'dlabel' }, 'Poziom trudności'), h('div', { class: 'diffs' }, btns), desc];
+}
 function showIntro() {
   const play = h('button', { class: 'btn primary big', id: 'play' }, 'Graj');
-  play.onclick = () => { sfx.init(); closeOv(); playing = true; };
+  play.onclick = () => { sfx.init(); restart(); };
   openOv('intro',
     h('h1', null, '🏰 Twierdza'),
     h('p', { class: 'sub' }, 'Tower defense · 12 fal · co czwarta fala boss'),
     h('ul', null,
-      h('li', null, `Wrogowie idą drogą do zamku. Każdy, który dojdzie, zabiera 1 życie, a boss aż ${BOSS_LEAK}. Masz ich ${START_LIVES}.`),
+      h('li', null, 'Wrogowie idą drogą do zamku. Każdy, który dojdzie, zabiera życie — boss o wiele więcej.'),
       h('li', null, 'Stawiaj wieże na trawie. Kliknij wieżę, by ją ulepszyć (do poziomu 3) albo sprzedać (zwrot 70%).'),
       h('li', null, 'Co dwie fale dostajesz nową broń: Teslę, Laser i Rakiety.'),
       h('li', null, 'Wieże stojące obok siebie tworzą kombinacje, np. Mróz + Armata = Kruszenie. Pełna lista pod 🔗.')),
     h('div', { class: 'legend' }, TOWER_KEYS.map((k) => h('div', null, iconCanvas(k, 42), h('b', null, `${TOWERS[k].name} · ${TOWERS[k].cost} 🪙`), TOWERS[k].role,
       TOWERS[k].unlock ? h('small', null, `od fali ${TOWERS[k].unlock + 1}`) : null))),
+    ...diffPicker(),
     play,
     h('p', { class: 'keys' }, 'Skróty: 1–6 — wieże · Spacja — fala · F — prędkość · U / S — ulepsz / sprzedaj · K — kombinacje · Esc — anuluj'));
 }
@@ -1255,18 +1321,26 @@ function showCombos() {
     back);
 }
 function showEnd(win) {
-  const again = h('button', { class: 'btn primary big', id: 'again' }, win ? 'Zagraj ponownie' : 'Spróbuj ponownie');
+  const D = S.D;
+  if (win) { // remember the win and offer the next level up
+    const won = store.get('won', []);
+    if (!won.includes(S.diff)) store.set('won', [...won, S.diff]);
+    const next = DIFF_KEYS[DIFF_KEYS.indexOf(S.diff) + 1];
+    if (next) { diff = next; store.set('diff', next); }
+  }
+  const again = h('button', { class: 'btn primary big', id: 'again' }, win ? 'Graj dalej' : 'Spróbuj ponownie');
   again.onclick = restart;
   openOv('end',
     h('h1', null, win ? '🏆 Twierdza obroniona!' : '💀 Twierdza padła'),
-    h('p', { class: 'sub' }, win ? `Odparłeś wszystkie ${WAVES.length} fal.` : `Upadła na fali ${S.wave} z ${WAVES.length}.`),
+    h('p', { class: 'sub' }, win ? `${D.icon} ${D.name} zaliczony — wszystkie ${WAVES.length} fal odparte.` : `${D.icon} ${D.name} · upadła na fali ${S.wave} z ${WAVES.length}.`),
     h('div', { class: 'res' }, h('div', null, h('b', null, S.lives), plural(S.lives, 'życie', 'życia', 'żyć')), h('div', null, h('b', null, S.kills), 'pokonanych'),
       h('div', null, h('b', null, S.towers.length), plural(S.towers.length, 'wieża', 'wieże', 'wież'))),
     h('p', { class: 'sub' }, `Odkryte kombinacje: ${S.found.size}/${COMBOS.length}`),
+    ...diffPicker(),
     again);
 }
 function restart() {
-  S = newGame();
+  S = newGame(diff);
   buildType = null; selected = null; pending = null; sellArm = false;
   FX.parts.length = 0; FX.rings.length = 0; FX.texts.length = 0; FX.bolts.length = 0; FX.shake = 0; FX.castle = 0;
   newCards.clear();
@@ -1354,7 +1428,7 @@ window.td = {
   get S() { return S; }, V, FX, TOWERS, WAVES, PATH, COMBOS,
   step(n = 60) { for (let i = 0; i < n; i++) { step(S, DT); handleEvents(); updateFx(DT); } },
   build: (type, c, r) => build(S, type, c, r), upgrade: (t) => upgrade(S, t), sell: (t) => sell(S, t), wave: () => startWave(S),
-  play() { const b = $('play'); if (b) b.click(); }, restart,
+  play() { const b = $('play'); if (b) b.click(); }, restart, setDiff(k) { diff = k; },
 };
 </script>
 </body>
