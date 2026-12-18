@@ -90,7 +90,6 @@
   /* every overlay sits on the painted key art of the current map */
   #ov { --kw: url(assets/key-wide.webp); --kt: url(assets/key-tall.webp); --dim: linear-gradient(rgba(6, 8, 12, .3), rgba(6, 8, 12, .62));
     background: var(--dim), var(--kw) center / cover no-repeat, #0b0d12; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  #ov[data-map=kanion] { --kw: url(assets/key2-wide.webp); --kt: url(assets/key2-tall.webp); }
   #ov.intro { --dim: linear-gradient(rgba(6, 8, 12, 0) 30%, rgba(6, 8, 12, .55) 62%, rgba(6, 8, 12, .9)); place-items: end center; }
   @media (orientation: portrait) { #ov { background-image: var(--dim), var(--kt); } }
   #ov .box { background: rgba(16, 19, 26, .8); box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
@@ -153,16 +152,16 @@
   #ov .brand h1 { font-size: 40px; line-height: 1; letter-spacing: .01em; margin: 0 0 6px; text-shadow: 0 3px 16px rgba(0, 0, 0, .7); }
   #ov .brand .hd { display: inline-block; vertical-align: 14px; margin-left: 7px; padding: 3px 7px; border-radius: 7px; background: var(--acc); color: #2a1205; font-size: 13px; letter-spacing: .04em; text-shadow: none; }
   #ov.intro .sub { margin-bottom: 12px; }
-  #ov .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 0 0 6px; }
-  #ov .maps button { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left;
-    padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .05); }
-  #ov .maps span { grid-row: 1 / span 2; font-size: 22px; }
-  #ov .maps b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #ov .maps small { color: var(--mut); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #ov .maps button.on { border-color: var(--acc); background: rgba(255, 138, 61, .16); box-shadow: 0 0 0 2px rgba(255, 138, 61, .4) inset; }
-  #ov .maps button.lock { opacity: .6; }
-  #ov .maps button.lock span { filter: grayscale(1); }
-  #ov .maps button.won::after { content: '✓'; position: absolute; top: 4px; right: 8px; color: var(--ok); font-size: 12px; font-weight: 900; }
+  #ov .maps { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 0 0 7px; }
+  #ov .maps button { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .05); font-size: 17px; line-height: 1; }
+  #ov .maps button.on { border-color: var(--acc); background: rgba(255, 138, 61, .2); box-shadow: 0 0 0 2px rgba(255, 138, 61, .45) inset; }
+  #ov .maps button.lock { opacity: .4; filter: grayscale(1); }
+  #ov .maps button.won::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+  #ov .mapinfo { display: grid; gap: 2px; text-align: left; padding: 9px 11px; margin: 0 0 4px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+  #ov .mapinfo b { font-size: 15px; }
+  #ov .mapinfo b small { color: var(--mut); font-size: 11.5px; font-weight: 700; margin-left: 6px; }
+  #ov .mapinfo span { color: #d6dbe3; font-size: 12.5px; }
   #ov .foot.row { display: flex; gap: 8px; }
   #ov .foot.row .big { flex: 1; }
   #ov .btn.side { flex: none; padding: 0 16px; border-radius: 14px; font-weight: 800; }
@@ -345,6 +344,9 @@ const WAVES_2 = [
   [['brute', 18, 0.75], ['grunt', 24, 0.4, 3], ['boss', 1, 0, 8], ['swarm', 50, 0.18, 11], ['runner', 24, 0.3, 15]],
 ];
 const BOSSES_2 = { 4: { name: 'Król Skorpionów', hp: 520, gold: 70 }, 8: { name: 'Czerw Piasków', hp: 1450, gold: 110 }, 12: { name: 'Przeklęty Faraon', hp: 3200, gold: 0 } };
+// maps 3-10 reuse map 2's 12-wave arc, re-weighted towards each map's favourite enemies (more of them, packed a little tighter)
+const arc = (w) => WAVES_2.map((wave) => wave.map(([type, n, gap, delay]) => [type, type === 'boss' ? n : Math.max(1, Math.round(n * (w[type] || 1))), gap / Math.sqrt(w[type] || 1), delay]));
+const bosses = (a, b, c, k = 1) => ({ 4: { name: a, hp: Math.round(520 * k), gold: 70 }, 8: { name: b, hp: Math.round(1450 * k), gold: 110 }, 12: { name: c, hp: Math.round(3200 * k), gold: 0 } });
 // maps are played in order: winning one opens the next. path = tile corners of the road, from one tile off the board to the castle
 const MAPS = [
   { id: 'dolina', name: 'Zielona Dolina', icon: '🌿', cols: 9, rows: 12, waves: WAVES_1, bosses: BOSSES_1, hp: 1, hpw: 0, gold: 0, unlockAll: false,
@@ -352,14 +354,63 @@ const MAPS = [
     art: { ground: 'ground', road: 'road', key: 'key', edge: '62,43,24', tuft: ['92,128,52', '60,92,36'] }, blurb: 'kręta droga przez łąkę · nowa broń co dwie fale' },
   { id: 'kanion', name: 'Pustynny Kanion', icon: '🏜️', cols: 9, rows: 12, waves: WAVES_2, bosses: BOSSES_2, hp: 1.4, hpw: 1, gold: 120, unlockAll: true,
     path: [[-1, 10], [7, 10], [7, 1], [1, 1], [1, 7], [4, 7], [4, 4]], rocks: [[2, 5], [3, 6], [5, 8], [6, 3], [0, 0], [8, 11], [8, 6]],
-    art: { ground: 'ground-2', road: 'road-2', key: 'key2', edge: '96,54,30', tuft: ['178,138,78', '138,98,56'] }, blurb: 'droga spiralą wokół zamku · skały zajmują najlepsze miejsca · cały arsenał od startu' },
+    art: { ground: 'ground-2', road: 'road-2', rocks: ['rock-1', 'rock-2'], key: 'key2', edge: '96,54,30', tuft: ['178,138,78', '138,98,56'] }, blurb: 'droga spiralą wokół zamku · skały zajmują najlepsze miejsca · cały arsenał od startu' },
+  // from here on every map adds one rule of its own (rule) on top of a new road layout
+  { id: 'przelecz', name: 'Mroźna Przełęcz', icon: '❄️', cols: 9, rows: 12, waves: arc({ runner: 1.5, swarm: 1.2, brute: 0.8 }), bosses: bosses('Yeti', 'Lodowy Golem', 'Mroźny Smok', 1.1 / 1.4),
+    hp: 1.1, hpw: 1, gold: 120, unlockAll: true, speed: 1.25,
+    path: [[1, -1], [1, 9], [4, 9], [4, 2], [7, 2], [7, 11]], rocks: [[0, 11], [8, 0], [3, 4], [5, 8], [0, 5], [8, 6]],
+    art: { ground: 'ground-3', road: 'road-3', rocks: ['rock-3a', 'rock-3b'], key: 'key3', edge: '70,86,104', tuft: ['236,244,252', '170,198,222'] },
+    rule: 'Lód: wrogowie biegną o 25% szybciej', blurb: 'serpentyny w dół zbocza · lód: wrogowie są o 25% szybsi' },
+  { id: 'bagna', name: 'Mgliste Bagna', icon: '🐸', cols: 9, rows: 12, waves: arc({ swarm: 1.5, grunt: 1.2 }), bosses: bosses('Bagienny Troll', 'Hydra', 'Wiedźma Moczarów', 1.15 / 1.4),
+    hp: 1.15, hpw: 1, gold: 120, unlockAll: true, range: 0.8, fog: true,
+    path: [[-1, 2], [6, 2], [6, 9], [2, 9], [2, 5], [8, 5]], rocks: [[0, 0], [4, 11], [8, 11], [0, 7], [4, 7], [8, 1]],
+    art: { ground: 'ground-4', road: 'road-4', rocks: ['rock-4a', 'rock-4b'], key: 'key4', edge: '40,46,30', tuft: ['112,140,70', '70,96,52'] },
+    rule: 'Mgła: wieże widzą o 20% bliżej', blurb: 'droga przecina samą siebie · mgła: zasięg wież −20%' },
+  { id: 'wulkan', name: 'Ognista Góra', icon: '🌋', cols: 9, rows: 12, waves: arc({ brute: 1.3, grunt: 1.1 }), bosses: bosses('Salamandra', 'Magmowy Golem', 'Władca Ognia', 0.75 / 1.4),
+    hp: 0.75, hpw: 1, gold: 120, unlockAll: true,
+    path: [[4, -1], [4, 2], [1, 2], [1, 6], [7, 6], [7, 10], [2, 10]], rocks: [[8, 0], [0, 11], [8, 11]],
+    pads: [[2, 1], [5, 1], [0, 4], [2, 4], [3, 3], [5, 3], [2, 5], [5, 5], [0, 7], [3, 7], [6, 7], [8, 5], [8, 8], [6, 9], [4, 9], [3, 11], [6, 11]],
+    art: { ground: 'ground-5', road: 'road-5', rocks: ['rock-5b'], pad: 'pad-5', key: 'key5', edge: '30,24,22', tuft: ['255,140,50', '120,60,30'] },
+    rule: 'Lawa: budujesz tylko na bazaltowych platformach', blurb: 'pola lawy · wieże stoją tylko na 17 platformach' },
+  { id: 'zatoka', name: 'Zatoka Korsarzy', icon: '🏝️', cols: 9, rows: 12, waves: arc({ grunt: 1.3, runner: 1.2 }), bosses: bosses('Wielki Krab', 'Kapitan Korsarzy', 'Kraken', 0.95 / 1.4),
+    hp: 0.95, hpw: 1, gold: 120, unlockAll: true,
+    paths: [[[-1, 1], [3, 1], [3, 4], [1, 4], [1, 8], [4, 8], [4, 11]], [[9, 3], [6, 3], [6, 6], [7, 6], [7, 8], [4, 8], [4, 11]]], rocks: [[0, 0], [8, 0], [0, 11], [8, 11], [5, 1]],
+    art: { ground: 'ground-6', road: 'road-6', rocks: ['rock-6a', 'rock-6b'], key: 'key6', edge: '120,104,80', tuft: ['96,160,70', '200,184,140'] },
+    rule: 'Dwa wejścia: wrogowie nadchodzą z plaży i z dżungli', blurb: 'dwa wejścia, które łączą się przed zamkiem' },
+  { id: 'nekropolia', name: 'Nekropolia', icon: '💀', cols: 9, rows: 12, waves: arc({ grunt: 1.4, brute: 1.1, swarm: 0.8 }), bosses: bosses('Rycerz Upiorów', 'Nekromanta', 'Kościany Smok', 0.8 / 1.4),
+    hp: 0.8, hpw: 1, gold: 120, unlockAll: true, regen: 0.03,
+    path: [[-1, 0], [1, 0], [1, 2], [3, 2], [3, 4], [5, 4], [5, 6], [7, 6], [7, 8], [5, 8], [5, 10], [2, 10], [2, 8]], rocks: [[0, 11], [8, 0], [0, 5], [8, 11], [6, 2]],
+    art: { ground: 'ground-7', road: 'road-7', rocks: ['rock-7a', 'rock-7b'], key: 'key7', edge: '36,32,40', tuft: ['120,110,96', '84,74,90'] },
+    rule: 'Nieumarli: wrogowie odzyskują 3% życia na sekundę', blurb: 'droga schodami między kryptami · wrogowie się regenerują' },
+  { id: 'jaskinie', name: 'Kryształowe Jaskinie', icon: '💎', cols: 9, rows: 12, waves: arc({ brute: 1.2, swarm: 0.8 }), bosses: bosses('Kryształowy Pająk', 'Bazyliszek', 'Kryształowy Tytan', 0.65 / 1.4),
+    hp: 0.65, hpw: 1, gold: 120, unlockAll: true, armor: 2,
+    path: [[0, -1], [0, 11], [8, 11], [8, 0]], rocks: [[4, 2], [4, 5], [3, 8], [5, 8]],
+    art: { ground: 'ground-8', road: 'road-8', rocks: ['rock-8a', 'rock-8b'], key: 'key8', edge: '26,30,44', tuft: ['150,110,255', '80,220,255'] },
+    rule: 'Kryształowy pancerz: +2 pancerza (laser i mróz go przebijają)', blurb: 'droga wzdłuż ścian jaskini · wrogowie w kryształowym pancerzu' },
+  { id: 'szczyty', name: 'Burzowe Szczyty', icon: '⛈️', cols: 9, rows: 12, waves: arc({ runner: 1.3, swarm: 1.3 }), bosses: bosses('Harpia', 'Gryf', 'Burzowy Olbrzym', 1.05 / 1.4),
+    hp: 1.05, hpw: 1, gold: 120, unlockAll: true,
+    paths: [[[4, -1], [4, 1], [1, 1], [1, 6], [4, 6], [4, 9], [7, 9], [7, 11]], [[4, -1], [4, 1], [7, 1], [7, 6], [4, 6], [4, 9], [7, 9], [7, 11]]], rocks: [[0, 0], [8, 0], [4, 3], [0, 11], [2, 10]],
+    art: { ground: 'ground-9', road: 'road-9', rocks: ['rock-9a', 'rock-9b'], key: 'key9', edge: '58,60,64', tuft: ['130,150,90', '150,110,160'] },
+    rule: 'Rozwidlenie: wrogowie dzielą się na dwie trasy', blurb: 'droga rozwidla się i łączy przed bramą' },
+  { id: 'cytadela', name: 'Cytadela Cieni', icon: '🌑', cols: 9, rows: 12, waves: arc({ grunt: 1.2, runner: 1.2, brute: 1.2, swarm: 1.2 }), bosses: bosses('Mroczny Rycerz', 'Demon Otchłani', 'Cesarz Otchłani', 0.75 / 1.4),
+    hp: 0.75, hpw: 1, gold: 120, unlockAll: true,
+    paths: [[[-1, 2], [2, 2], [2, 6], [1, 6], [1, 9], [4, 9], [4, 11]], [[4, -1], [4, 11]], [[9, 2], [6, 2], [6, 6], [7, 6], [7, 9], [4, 9], [4, 11]]],
+    rocks: [[0, 0], [8, 0], [0, 11], [8, 11]],
+    art: { ground: 'ground-10', road: 'road-10', rocks: ['rock-10a', 'rock-10b'], key: 'key10', edge: '20,16,28', tuft: ['170,90,255', '90,60,140'] },
+    rule: 'Trzy wejścia: ostatnia bitwa na trzech frontach', blurb: 'finał · trzy drogi zbiegają się u bram' },
 ];
-let MAP, COLS, ROWS, WAVES, BOSSES, PATH, ROCKS;
+let MAP, COLS, ROWS, WAVES, BOSSES, PATH, PATHS, CELLS, ROCKS, PADS, LV;
 function setMap(i) {
   MAP = MAPS[i] || MAPS[0];
   COLS = MAP.cols; ROWS = MAP.rows; WAVES = MAP.waves; BOSSES = MAP.bosses;
-  PATH = buildPath(MAP.path);
-  ROCKS = new Set(MAP.rocks.map(([c, r]) => r * COLS + c));
+  PATHS = (MAP.paths || [MAP.path]).map(buildPath); // several entrances: every road ends at the same castle
+  PATH = PATHS[0];
+  CELLS = new Set(PATHS.flatMap((P) => [...P.cells]));
+  const key = ([c, r]) => r * COLS + c;
+  ROCKS = new Set((MAP.rocks || []).map(key));
+  PADS = MAP.pads ? new Set(MAP.pads.map(key)) : null; // lava maps: towers only on these tiles
+  LV = {}; // tower stats on this map (fog shortens every range)
+  for (const k of TOWER_KEYS) LV[k] = TOWERS[k].levels.map((l) => ({ ...l, range: l.range * (MAP.range || 1) }));
   return MAP;
 }
 const hpScale = (w) => 1 + 0.12 * (w - 1) + 0.024 * (w - 1) ** 2;
@@ -400,8 +451,8 @@ function buildPath(WAYPOINTS) {
 }
 setMap(0);
 
-function pathPos(d) {
-  const s = PATH.segs;
+function pathPos(d, P = PATH) {
+  const s = P.segs;
   let i = 0;
   while (i < s.length - 1 && d > s[i].d0 + s[i].len) i++;
   const g = s[i], t = d - g.d0;
@@ -414,14 +465,15 @@ function newGame(diff = 'normal', map = 0) {
     ev: [], time: 0, over: null, kills: 0, leaks: 0, earned: 0, uid: 0,
     unlocked: new Set(TOWER_KEYS.filter((k) => M.unlockAll || !TOWERS[k].unlock)), found: new Set(), links: [] };
 }
-const stats = (t) => TOWERS[t.type].levels[t.level - 1];
+const stats = (t) => LV[t.type][t.level - 1];
 const upCost = (t) => (t.level < MAX_LEVEL ? TOWERS[t.type].levels[t.level].up : null);
 const sellValue = (t) => Math.floor(t.spent * SELL_RATE);
 const towerAt = (S, c, r) => S.towers.find((t) => t.c === c && t.r === r) || null;
-const isPath = (c, r) => PATH.cells.has(r * COLS + c);
+const isPath = (c, r) => CELLS.has(r * COLS + c);
 const inGrid = (c, r) => c >= 0 && r >= 0 && c < COLS && r < ROWS;
 const isRock = (c, r) => ROCKS.has(r * COLS + c);
-const canBuild = (S, c, r) => inGrid(c, r) && !isPath(c, r) && !isRock(c, r) && !towerAt(S, c, r);
+const isPad = (c, r) => !PADS || PADS.has(r * COLS + c);
+const canBuild = (S, c, r) => inGrid(c, r) && !isPath(c, r) && !isRock(c, r) && isPad(c, r) && !towerAt(S, c, r);
 const combosFor = (a, b) => COMBOS.filter((k) => (k.a === a && k.b === b) || (k.a === b && k.b === a));
 // combos a tower of `type` would join if it stood on (c, r)
 function combosAt(S, type, c, r) {
@@ -478,10 +530,10 @@ function startWave(S) {
   if (S.waveActive || S.over || S.wave >= WAVES.length) return false;
   S.wave++; S.waveActive = true; S.waveT = 0;
   const q = [];
-  for (const [type, count, gap, delay = 0] of WAVES[S.wave - 1]) {
+  WAVES[S.wave - 1].forEach(([type, count, gap, delay = 0], gi) => {
     const n = waveCount(S.D, type, count, S.wave), g = gap / Math.sqrt(dmul(S.D.count, S.wave)); // harder: more enemies, packed tighter
-    for (let i = 0; i < n; i++) q.push({ t: delay + i * g, type });
-  }
+    for (let i = 0; i < n; i++) q.push({ t: delay + i * g, type, p: (gi + i) % PATHS.length }); // more roads: enemies take turns
+  });
   S.queue = q.sort((a, b) => a.t - b.t);
   S.ev.push({ type: 'waveStart', wave: S.wave, boss: !!BOSSES[S.wave] });
   return true;
@@ -491,11 +543,12 @@ function waveGroups(S, w) {
   for (const [type, count] of WAVES[w - 1] || []) m.set(type, (m.get(type) || 0) + waveCount(S.D, type, count, w));
   return [...m].map(([type, count]) => ({ type, count, name: type === 'boss' ? BOSSES[w].name : ENEMIES[type].name }));
 }
-function spawn(S, type) {
-  const D = ENEMIES[type], B = type === 'boss' ? BOSSES[S.wave] : null;
+function spawn(S, type, pi = 0) {
+  const D = ENEMIES[type], B = type === 'boss' ? BOSSES[S.wave] : null, P = PATHS[pi];
   const X = S.D, w = S.wave, hp = Math.round(B ? B.hp * dmul(X.boss, w, 0.5) : D.hp * hpScale(w + MAP.hpw) * MAP.hp * dmul(X.hp, w));
-  const p = pathPos(0);
-  const e = { id: ++S.uid, type, name: B ? B.name : D.name, hp, maxHp: hp, speed: D.speed * dmul(X.speed, w), armor: D.armor || 0,
+  const p = pathPos(0, P);
+  const e = { id: ++S.uid, type, pi, left: P.len, name: B ? B.name : D.name, hp, maxHp: hp, speed: D.speed * dmul(X.speed, w) * (MAP.speed || 1),
+    armor: (D.armor || 0) + (MAP.armor || 0),
     gold: Math.max(1, Math.round((B ? B.gold : D.gold) * X.gold)),
     r: D.r, slowRes: D.slowRes || 0, boss: !!B, d: 0, slow: 0, slowT: 0, incoming: 0, flash: 0, x: p.x, y: p.y, dx: p.dx, dy: p.dy, dead: false };
   S.enemies.push(e);
@@ -519,10 +572,10 @@ const chill = (e, slow, dur) => { e.slow = Math.max(e.slow, slow * (1 - e.slowRe
 const inRange = (t, e, R) => (e.x - t.x) ** 2 + (e.y - t.y) ** 2 <= R * R;
 const visible = (e) => e.d > 0.55; // not targetable while still off the board
 function pickTarget(S, t, st, strong) {
-  let best = null; // "first": furthest along the road and not already doomed by arrows in flight; "strong": the toughest one
+  let best = null; // "first": closest to the castle and not already doomed by arrows in flight; "strong": the toughest one
   for (const e of S.enemies) {
     if (e.dead || !visible(e) || e.hp - e.incoming <= 0 || !inRange(t, e, st.range)) continue;
-    if (!best || (strong ? e.maxHp > best.maxHp || (e.maxHp === best.maxHp && e.d > best.d) : e.d > best.d)) best = e;
+    if (!best || (strong ? e.maxHp > best.maxHp || (e.maxHp === best.maxHp && e.left < best.left) : e.left < best.left)) best = e;
   }
   return best;
 }
@@ -571,16 +624,18 @@ function step(S, dt) {
   S.time += dt;
   if (S.waveActive) {
     S.waveT += dt;
-    while (S.queue.length && S.queue[0].t <= S.waveT) spawn(S, S.queue.shift().type);
+    while (S.queue.length && S.queue[0].t <= S.waveT) { const q = S.queue.shift(); spawn(S, q.type, q.p); }
   }
   for (const e of S.enemies) {
     if (e.dead) continue;
     if (e.slowT > 0 && (e.slowT -= dt) <= 0) e.slow = 0;
     e.flash = Math.max(0, e.flash - dt);
+    if (MAP.regen && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * MAP.regen * (e.boss ? 0.4 : 1) * dt); // undead knit back together
+    const P = PATHS[e.pi];
     e.d += e.speed * (1 - e.slow) * dt;
-    const p = pathPos(e.d);
-    e.x = p.x; e.y = p.y; e.dx = p.dx; e.dy = p.dy;
-    if (e.d >= PATH.len) {
+    const p = pathPos(e.d, P);
+    e.x = p.x; e.y = p.y; e.dx = p.dx; e.dy = p.dy; e.left = P.len - e.d;
+    if (e.d >= P.len) {
       const n = e.boss ? S.D.bossLeak : 1;
       e.dead = true; e.leaked = true; S.lives -= n; S.leaks++; S.ev.push({ type: 'leak', e, n });
     }
@@ -610,7 +665,7 @@ function step(S, dt) {
       e.incoming += v;
       S.shots.push({ kind: 'arrow', x: t.x, y: t.y, ang: t.angle, e, dmg, v, speed: 11, ice: m.ice, t });
     } else if (t.type === 'cannon') { // lob a shell at where the target will be when it lands
-      const fl = 0.55, p = pathPos(Math.min(PATH.len, e.d + e.speed * (1 - e.slow) * fl));
+      const fl = 0.55, P = PATHS[e.pi], p = pathPos(Math.min(P.len, e.d + e.speed * (1 - e.slow) * fl), P);
       t.angle = Math.atan2(p.y - t.y, p.x - t.x); t.recoil = 1;
       S.shots.push({ kind: 'shell', x0: t.x, y0: t.y, x: t.x, y: t.y, tx: p.x, ty: p.y, age: 0, T: fl, dmg: st.dmg, splash: st.splash * m.splash, crush: m.crush, t });
     } else if (t.type === 'tesla') {
@@ -618,7 +673,7 @@ function step(S, dt) {
       zap(S, t, st, e);
     } else { // rockets: a salvo spread over the leading enemies
       const n = st.missiles + m.missiles;
-      const tg = S.enemies.filter((x) => !x.dead && visible(x) && inRange(t, x, st.range)).sort((a, b) => b.d - a.d);
+      const tg = S.enemies.filter((x) => !x.dead && visible(x) && inRange(t, x, st.range)).sort((a, b) => a.left - b.left);
       for (let i = 0; i < n; i++) {
         const x = tg[i % tg.length];
         S.shots.push({ kind: 'rocket', x: t.x, y: t.y, ang: t.angle + (i - (n - 1) / 2) * 0.55, v: 2.5, e: x, tx: x.x, ty: x.y,
@@ -692,15 +747,38 @@ const ECOL = { grunt: ['#d9603b', '#6e2612'], runner: ['#f2c14e', '#7a560c'], br
 const FX = { parts: [], rings: [], texts: [], bolts: [], shake: 0, castle: 0, bad: null };
 
 // ---------- painted art (generated with Nano Banana); the procedural drawing stays as the fallback ----------
-const ART = ['ground', 'road', 'base-1', 'base-2', 'base-3', 'head-archer', 'head-cannon', 'head-laser', 'head-rocket', 'frost', 'tesla',
-  'enemy-grunt', 'enemy-runner', 'enemy-brute', 'enemy-swarm', 'boss-herszt', 'boss-kolos', 'boss-wladca', 'castle', 'portal',
-  'ground-2', 'road-2', 'rock-1', 'rock-2', 'boss-skorpion', 'boss-czerw', 'boss-faraon'];
-const IMG = {}, TINT = {}, ICONS = [];
+const BASE_ART = ['base-1', 'base-2', 'base-3', 'head-archer', 'head-cannon', 'head-laser', 'head-rocket', 'frost', 'tesla',
+  'enemy-grunt', 'enemy-runner', 'enemy-brute', 'enemy-swarm', 'castle', 'portal'];
+const IMG = {}, TINT = {}, ICONS = [], ASKED = new Set();
 const HEADS = { archer: 'head-archer', cannon: 'head-cannon', laser: 'head-laser', rocket: 'head-rocket', frost: 'frost', tesla: 'tesla' };
 const BOSS_ART = { Herszt: ['boss-herszt', '255,70,60'], Kolos: ['boss-kolos', '255,140,40'], 'Władca Cieni': ['boss-wladca', '190,90,255'],
-  'Król Skorpionów': ['boss-skorpion', '140,255,110'], 'Czerw Piasków': ['boss-czerw', '255,170,80'], 'Przeklęty Faraon': ['boss-faraon', '80,240,220'] };
+  'Król Skorpionów': ['boss-skorpion', '140,255,110'], 'Czerw Piasków': ['boss-czerw', '255,170,80'], 'Przeklęty Faraon': ['boss-faraon', '80,240,220'],
+  Yeti: ['boss-yeti', '170,220,255'], 'Lodowy Golem': ['boss-golem-lod', '90,230,255'], 'Mroźny Smok': ['boss-smok-lod', '140,200,255'],
+  'Bagienny Troll': ['boss-troll', '150,200,90'], Hydra: ['boss-hydra', '60,210,180'], 'Wiedźma Moczarów': ['boss-wiedzma', '150,255,90'],
+  Salamandra: ['boss-salamandra', '255,150,40'], 'Magmowy Golem': ['boss-golem-magma', '255,110,30'], 'Władca Ognia': ['boss-wladca-ognia', '255,60,40'],
+  'Wielki Krab': ['boss-krab', '255,110,80'], 'Kapitan Korsarzy': ['boss-kapitan', '255,200,90'], Kraken: ['boss-kraken', '200,110,255'],
+  'Rycerz Upiorów': ['boss-upior', '120,190,255'], Nekromanta: ['boss-nekromanta', '140,255,120'], 'Kościany Smok': ['boss-smok-kosci', '150,255,170'],
+  'Kryształowy Pająk': ['boss-pajak', '190,120,255'], Bazyliszek: ['boss-bazyliszek', '255,190,70'], 'Kryształowy Tytan': ['boss-tytan', '120,230,255'],
+  Harpia: ['boss-harpia', '230,190,120'], Gryf: ['boss-gryf', '255,220,120'], 'Burzowy Olbrzym': ['boss-olbrzym', '110,230,255'],
+  'Mroczny Rycerz': ['boss-rycerz-mroku', '255,60,70'], 'Demon Otchłani': ['boss-demon', '240,80,220'], 'Cesarz Otchłani': ['boss-cesarz', '180,100,255'] };
 const ESIZE = { grunt: 3.1, runner: 3.6, brute: 2.9, swarm: 3.4, boss: 3.0 }; // sprite size / enemy radius (weapons, legs and capes stick out)
-let artLeft = ART.length;
+let artLeft = 0;
+const mapArt = (i) => { const M = MAPS[i]; return [M.art.ground, M.art.road, ...(M.art.rocks || []), M.art.pad, ...Object.values(M.bosses).map((b) => (BOSS_ART[b.name] || [])[0])].filter(Boolean); };
+function loadArt(keys) { // each file once; when the last one in flight lands, the board is repainted with it
+  for (const k of keys) {
+    if (ASKED.has(k)) continue;
+    ASKED.add(k); artLeft++;
+    const im = new Image();
+    im.onload = () => {
+      IMG[k] = im;
+      if (/^(enemy|boss)-/.test(k)) TINT[k] = { white: tinted(im, '#ffffff'), ice: tinted(im, '#9fe3ff') };
+      if (k === 'castle') TINT.castle = tinted(im, '#ff3c46');
+      if (!--artLeft) artLoaded();
+    };
+    im.onerror = () => { if (!--artLeft) artLoaded(); };
+    im.src = `assets/${k}.webp`;
+  }
+}
 function tinted(im, col) { // flat-colour silhouette of a sprite, for hit flashes and frost
   const c = document.createElement('canvas');
   c.width = im.naturalWidth; c.height = im.naturalHeight;
@@ -709,18 +787,10 @@ function tinted(im, col) { // flat-colour silhouette of a sprite, for hit flashe
   return c;
 }
 function artLoaded() {
-  for (const k of ART) if (IMG[k] && /^(enemy|boss)-/.test(k)) TINT[k] = { white: tinted(IMG[k], '#ffffff'), ice: tinted(IMG[k], '#9fe3ff') };
-  if (IMG.castle) TINT.castle = tinted(IMG.castle, '#ff3c46');
   if (V.W) V.bg = renderBg();
   for (const [c, type, size, lvl] of ICONS) paintIcon(c, type, lvl, size);
   ICONS.length = 0;
   hudKey = '';
-}
-for (const k of ART) {
-  const im = new Image();
-  im.onload = () => { IMG[k] = im; if (!--artLeft) artLoaded(); };
-  im.onerror = () => { if (!--artLeft) artLoaded(); };
-  im.src = `assets/${k}.webp`;
 }
 let S = newGame('normal');
 let speed = 1, muted = false, playing = false, ovOpen = true, ovKind = 'intro', ghostHint = '', tipShown = false;
@@ -733,6 +803,7 @@ let diff = DIFFS[store.get('diff', 'normal')] ? store.get('diff', 'normal') : 'n
 const wonTags = () => store.get('won', []).map((w) => (w.includes(':') ? w : `${MAPS[0].id}:${w}`));
 const mapsOpen = () => Math.min(MAPS.length - 1, Math.max(store.get('maps', 0) | 0, ...wonTags().map((w) => MAPS.findIndex((m) => w.startsWith(m.id + ':')) + 1)));
 let mapSel = Math.min(store.get('map', 0) | 0, mapsOpen());
+loadArt([...BASE_ART, ...mapArt(0), ...mapArt(mapSel)]);
 const newCards = new Set();
 let buildType = null, selected = null, hover = null, pending = null, upHover = false, sellArm = false, sellTimer = 0, touchMode = false;
 
@@ -852,16 +923,18 @@ function renderBg() {
   g.strokeStyle = 'rgba(0,0,0,.07)'; g.lineWidth = 1;
   for (let r = 0; r < ROWS; r++) for (let col = 0; col < COLS; col++) if (!isPath(col, r)) g.strokeRect(col * s + 0.5, r * s + 0.5, s - 1, s - 1);
   g.lineJoin = 'round'; g.lineCap = 'round';
-  const road = (w, col) => { g.strokeStyle = col; g.lineWidth = w * s; g.beginPath(); PATH.pts.forEach((p, i) => (i ? g.lineTo(p.x * s, p.y * s) : g.moveTo(p.x * s, p.y * s))); g.stroke(); };
+  const road = (w, col) => { g.strokeStyle = col; g.lineWidth = w * s; g.beginPath(); roadLines(g, s); g.stroke(); };
   road(0.94, '#4f3c29'); road(0.82, '#b4936a'); road(0.56, '#bf9f74'); road(0.18, 'rgba(255,240,210,.05)');
-  for (let d = 0; d < PATH.len; d += 0.12) {
-    const p = pathPos(d), o = (R() - 0.5) * 0.66;
+  for (const P of PATHS) for (let d = 0; d < P.len; d += 0.12) {
+    const p = pathPos(d, P), o = (R() - 0.5) * 0.66;
     g.fillStyle = R() < 0.5 ? 'rgba(90,66,40,.35)' : 'rgba(240,220,185,.28)';
     g.beginPath(); g.ellipse((p.x - p.dy * o) * s, (p.y + p.dx * o) * s, s * (0.02 + R() * 0.03), s * (0.014 + R() * 0.02), R() * 3, 0, 7); g.fill();
   }
+  drawPads(g, s);
   drawRocks(g, s);
   return c;
 }
+function roadLines(g, s) { for (const P of PATHS) P.pts.forEach((p, i) => (i ? g.lineTo(p.x * s, p.y * s) : g.moveTo(p.x * s, p.y * s))); }
 
 // ---------- sprites ----------
 function drawTowerVec(g, type, lvl, x, y, s, ang, recoil, time) {
@@ -996,7 +1069,9 @@ function drawCastleVec(g, s, time) {
   if (FX.castle > 0) { g.fillStyle = `rgba(255,60,70,${FX.castle * 0.55})`; g.fillRect(x - hw, y - hw, w, w); }
 }
 function drawPortalVec(g, s, time) {
-  const pa = portalAt(), x = pa.x * s, y = pa.y * s;
+  for (const pa of portalsAt()) drawOnePortalVec(g, s, time, pa.x * s, pa.y * s);
+}
+function drawOnePortalVec(g, s, time, x, y) {
   const gr = g.createRadialGradient(x, y, 0, x, y, s * 0.5);
   gr.addColorStop(0, 'rgba(190,120,255,.55)'); gr.addColorStop(1, 'rgba(190,120,255,0)');
   g.fillStyle = gr; circle(g, x, y, s * 0.5); g.fill();
@@ -1018,10 +1093,29 @@ function castleAt() { // last road tile; the painted gate (left wall) turns to f
   const p = PATH.pts, a = p[p.length - 2], b = p[p.length - 1];
   return { x: b.x, y: b.y, rot: Math.atan2(-Math.sign(b.y - a.y), -Math.sign(b.x - a.x)) - Math.PI };
 }
-function portalAt() { const a = PATH.pts[0]; return { x: Math.min(COLS, Math.max(0, a.x)), y: Math.min(ROWS, Math.max(0, a.y)) }; }
+function portalsAt() { // where each road enters the board (a fork shares its portal)
+  const out = [];
+  for (const P of PATHS) {
+    const a = P.pts[0], p = { x: Math.min(COLS, Math.max(0, a.x)), y: Math.min(ROWS, Math.max(0, a.y)) };
+    if (!out.some((q) => q.x === p.x && q.y === p.y)) out.push(p);
+  }
+  return out;
+}
+function drawPads(g, s) { // lava maps: the basalt platforms you may build on
+  if (!PADS) return;
+  const im = IMG[MAP.art.pad];
+  for (const k of PADS) {
+    const c = k % COLS, r = (k / COLS) | 0, x = (c + 0.5) * s, y = (r + 0.5) * s;
+    if (im) { const d = s * 1.02; g.drawImage(im, x - d / 2, y - d / 2, d, d); continue; }
+    g.fillStyle = '#3a3634'; g.strokeStyle = 'rgba(255,140,60,.9)'; g.lineWidth = Math.max(1, s * 0.04);
+    g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; g.lineTo(x + Math.cos(a) * s * 0.46, y + Math.sin(a) * s * 0.46); }
+    g.closePath(); g.fill(); g.stroke();
+  }
+}
 function drawRocks(g, s) {
+  const rk = MAP.art.rocks || [];
   for (const k of ROCKS) {
-    const c = k % COLS, r = (k / COLS) | 0, x = (c + 0.5) * s, y = (r + 0.5) * s, im = IMG[(c * 7 + r * 3) % 2 ? 'rock-1' : 'rock-2'];
+    const c = k % COLS, r = (k / COLS) | 0, x = (c + 0.5) * s, y = (r + 0.5) * s, im = IMG[rk[(c * 7 + r * 3) % rk.length]];
     g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x + s * 0.05, y + s * 0.07, s * 0.42, s * 0.36, 0, 0, 7); g.fill();
     if (im) { const d = s * 0.98; g.save(); g.translate(x, y); g.rotate(((c * 5 + r * 11) % 4) * Math.PI / 2); g.drawImage(im, -d / 2, -d / 2, d, d); g.restore(); }
     else { g.fillStyle = '#a27a52'; circle(g, x, y, s * 0.36); g.fill(); g.fillStyle = '#c59a6a'; circle(g, x - s * 0.08, y - s * 0.08, s * 0.2); g.fill(); }
@@ -1036,7 +1130,7 @@ function glow(g, x, y, R, rgb, a) {
 }
 function distToPath(x, y) {
   let best = 1e9;
-  for (const sg of PATH.segs) {
+  for (const P of PATHS) for (const sg of P.segs) {
     const t = Math.max(0, Math.min(sg.len, (x - sg.a.x) * sg.dx + (y - sg.a.y) * sg.dy));
     best = Math.min(best, Math.hypot(x - sg.a.x - sg.dx * t, y - sg.a.y - sg.dy * t));
   }
@@ -1060,7 +1154,7 @@ function renderBgArt(g, s) {
   for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { mg.setTransform(sx, 0, 0, sy, sx < 0 ? n * 2 : 0, sy < 0 ? n * 2 : 0); mg.drawImage(t, 0, 0); }
   const pat = g.createPattern(m, 'repeat');
   pat.setTransform(new DOMMatrix().scale((1.8 * s) / n));
-  const road = (w, style) => { g.strokeStyle = style; g.lineWidth = w * s; g.beginPath(); PATH.pts.forEach((p, i) => (i ? g.lineTo(p.x * s, p.y * s) : g.moveTo(p.x * s, p.y * s))); g.stroke(); };
+  const road = (w, style) => { g.strokeStyle = style; g.lineWidth = w * s; g.beginPath(); roadLines(g, s); g.stroke(); };
   g.lineJoin = 'round'; g.lineCap = 'butt';
   g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = s * 0.22 * V.dpr; road(0.92, `rgba(${MAP.art.edge},.95)`); g.restore();
   road(0.84, pat);
@@ -1068,8 +1162,8 @@ function renderBgArt(g, s) {
   // grass (or dry scrub in the desert) spilling over the road's edges
   const R = rng(7);
   g.lineCap = 'round';
-  for (let d = 0.4; d < PATH.len; d += 0.05) {
-    const p = pathPos(d);
+  for (const P of PATHS) for (let d = 0.4; d < P.len; d += 0.05) {
+    const p = pathPos(d, P);
     for (const side of [-1, 1]) {
       if (R() < 0.35) continue;
       const o = side * (0.4 + (R() - 0.5) * 0.08), x = p.x - p.dy * o, y = p.y + p.dx * o;
@@ -1082,6 +1176,7 @@ function renderBgArt(g, s) {
       }
     }
   }
+  drawPads(g, s);
   drawRocks(g, s);
   // soft vignette
   const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.55);
@@ -1132,6 +1227,7 @@ function drawEnemy(g, e, s, time) {
   const ph = time * (e.boss ? 4 : e.type === 'runner' ? 17 : 11) + e.id, sway = Math.sin(ph) * (e.boss ? 0.05 : 0.1);
   const wing = e.type === 'swarm' ? 1 + 0.09 * Math.sin(time * 46 + e.id) : 1 + 0.025 * Math.cos(ph * 2);
   if (art) glow(g, x, y, r * 1.9, art[1], 0.22 + 0.08 * Math.sin(time * 3));
+  if (MAP.regen && e.hp < e.maxHp) glow(g, x, y, r * 1.6, '120,255,150', 0.2 + 0.12 * Math.sin(time * 7 + e.id));
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + s * 0.04, y + s * 0.06, r * 1.05, r * 0.9, 0, 0, 7); g.fill();
   g.save(); g.translate(x, y); g.rotate(e.va + sway); g.scale(1, wing);
   g.drawImage(im, -D / 2, -D / 2, D, D);
@@ -1155,9 +1251,12 @@ function drawCastle(g, s, time) {
 function drawPortal(g, s, time) {
   const im = IMG.portal;
   if (!im) return drawPortalVec(g, s, time);
-  const pa = portalAt(), x = pa.x * s, y = pa.y * s, d = s * 1.25;
-  glow(g, x, y, s * 0.85, '190,110,255', 0.32 + 0.1 * Math.sin(time * 2));
-  g.save(); g.translate(x, y); g.rotate(-time * 0.2); g.drawImage(im, -d / 2, -d / 2, d, d); g.restore();
+  const d = s * 1.25;
+  for (const pa of portalsAt()) {
+    const x = pa.x * s, y = pa.y * s;
+    glow(g, x, y, s * 0.85, '190,110,255', 0.32 + 0.1 * Math.sin(time * 2));
+    g.save(); g.translate(x, y); g.rotate(-time * 0.2); g.drawImage(im, -d / 2, -d / 2, d, d); g.restore();
+  }
 }
 
 // ---------- frame ----------
@@ -1199,17 +1298,23 @@ function draw(time) {
   if (hovT && hovT !== selected) rangeRing(ctx, hovT.x, hovT.y, stats(hovT).range, s, 'rgba(255,255,255,.4)', 'rgba(255,255,255,.04)', true);
   if (selected) {
     rangeRing(ctx, selected.x, selected.y, stats(selected).range, s, 'rgba(255,255,255,.75)', 'rgba(255,255,255,.07)', false);
-    if (upHover && upCost(selected) != null) rangeRing(ctx, selected.x, selected.y, TOWERS[selected.type].levels[selected.level].range, s, 'rgba(255,209,102,.9)', null, true);
+    if (upHover && upCost(selected) != null) rangeRing(ctx, selected.x, selected.y, LV[selected.type][selected.level].range, s, 'rgba(255,209,102,.9)', null, true);
     ctx.strokeStyle = 'rgba(255,209,102,.9)'; ctx.lineWidth = Math.max(1.5, s * 0.04);
     rr(ctx, selected.c * s + 2, selected.r * s + 2, s - 4, s - 4, s * 0.15); ctx.stroke();
   }
   let ghost = null;
+  if (buildType && PADS) for (const k of PADS) {
+    const c = k % COLS, r = (k / COLS) | 0;
+    if (!canBuild(S, c, r)) continue;
+    ctx.strokeStyle = `rgba(255,190,90,${0.45 + 0.3 * Math.sin(time * 5)})`; ctx.lineWidth = Math.max(1.5, s * 0.05);
+    circle(ctx, (c + 0.5) * s, (r + 0.5) * s, s * 0.4); ctx.stroke();
+  }
   if (buildType && cur && !towerAt(S, cur.c, cur.r)) {
     const okTile = canBuild(S, cur.c, cur.r), good = okTile && S.gold >= TOWERS[buildType].cost;
     ctx.fillStyle = good ? 'rgba(95,220,138,.28)' : 'rgba(255,80,80,.32)';
     ctx.fillRect(cur.c * s, cur.r * s, s, s);
     if (okTile) {
-      rangeRing(ctx, cur.c + 0.5, cur.r + 0.5, TOWERS[buildType].levels[0].range, s, good ? 'rgba(140,255,170,.85)' : 'rgba(255,120,120,.85)', good ? 'rgba(120,255,160,.08)' : 'rgba(255,100,100,.07)', true);
+      rangeRing(ctx, cur.c + 0.5, cur.r + 0.5, LV[buildType][0].range, s, good ? 'rgba(140,255,170,.85)' : 'rgba(255,120,120,.85)', good ? 'rgba(120,255,160,.08)' : 'rgba(255,100,100,.07)', true);
       ghost = cur;
     }
   }
@@ -1231,6 +1336,10 @@ function draw(time) {
   }
   for (const e of S.enemies) if (!e.boss) drawEnemy(ctx, e, s, time);
   for (const e of S.enemies) if (e.boss) drawEnemy(ctx, e, s, time); // bosses on top of the crowd
+  if (MAP.fog) for (let i = 0; i < 7; i++) { // slow banks of mist drifting across the board
+    const x = (((i * 0.37 + time * 0.01 * (1 + (i % 3))) % 1.4) - 0.2) * COLS, y = ((i * 0.53 + 0.1) % 1) * ROWS;
+    glow(ctx, x * s, y * s, s * (2 + (i % 3) * 0.8), '214,226,218', 0.17);
+  }
   for (const t of S.towers) { // laser beams
     const e = t.tgt;
     if (t.type !== 'laser' || !e || e.dead) continue;
@@ -1432,7 +1541,7 @@ function summary(w) {
   return out;
 }
 function statRows(t) {
-  const L = TOWERS[t.type].levels, a = L[t.level - 1], n = t.level < MAX_LEVEL ? L[t.level] : null;
+  const L = LV[t.type], a = L[t.level - 1], n = t.level < MAX_LEVEL ? L[t.level] : null;
   const row = (label, v, nv) => h('div', null, h('span', null, label), h('b', null, v, nv != null && nv !== v ? h('i', null, ` → ${nv}`) : null));
   const rate = (l) => `${fmt(1 / l.rate, l.rate > 1 ? 2 : 1)}/s`;
   const defs = {
@@ -1565,10 +1674,14 @@ const toggleMute = () => { muted = !muted; };
 
 // ---------- overlays ----------
 function iconCanvas(type, size) { const c = h('canvas'); paintIcon(c, type, 1, size); if (artLeft) ICONS.push([c, type, size, 1]); return c; }
+function keyArt(M) { // the overlay's backdrop is the map's own painting
+  const ov = $('ov');
+  ov.style.setProperty('--kw', `url(assets/${M.art.key}-wide.webp)`); ov.style.setProperty('--kt', `url(assets/${M.art.key}-tall.webp)`);
+}
 function openOv(kind, ...kids) {
   const ov = $('ov');
   $('ovbox').replaceChildren(...kids); $('ovbox').scrollTop = 0;
-  ov.className = 'show ' + kind; ov.dataset.map = MAPS[kind === 'intro' || !playing ? mapSel : S.map].id;
+  ov.className = 'show ' + kind; keyArt(MAPS[kind === 'intro' || !playing ? mapSel : S.map]);
   ovOpen = true; ovKind = kind;
 }
 function closeOv() { $('ov').classList.remove('show'); ovOpen = false; hudKey = ''; }
@@ -1586,18 +1699,19 @@ function diffPicker() {
 }
 const ovMap = () => (ovKind === 'intro' || !playing ? mapSel : S.map);
 function mapPicker() {
-  const top = mapsOpen(), won = wonTags(), desc = h('p', { class: 'ddesc' }, MAPS[mapSel].blurb);
-  const btns = MAPS.map((m, i) => {
+  const top = mapsOpen(), won = wonTags(), M = MAPS[mapSel];
+  const info = h('div', { class: 'mapinfo' }, h('b', null, `${M.icon} ${M.name}`, h('small', null, `mapa ${mapSel + 1} z ${MAPS.length}`)), h('span', null, M.blurb));
+  const chips = MAPS.map((m, i) => {
     const open = i <= top, done = won.some((w) => w.startsWith(m.id + ':'));
-    const b = h('button', { class: `${open ? '' : 'lock'}${done ? ' won' : ''}${i === mapSel ? ' on' : ''}` },
-      h('span', null, m.icon), h('b', null, m.name), h('small', null, open ? `Mapa ${i + 1} z ${MAPS.length}` : `🔒 po mapie ${i}`));
+    const b = h('button', { class: `${open ? '' : 'lock'}${done ? ' won' : ''}${i === mapSel ? ' on' : ''}`, title: open ? m.name : 'Mapa zablokowana',
+      'aria-label': `Mapa ${i + 1}: ${m.name}${open ? '' : ' (zablokowana)'}${done ? ' (obroniona)' : ''}` }, m.icon);
     b.onclick = () => {
-      if (!open) { desc.textContent = `🔒 Odblokujesz ją, gdy obronisz mapę „${MAPS[i - 1].name}”.`; return; }
-      mapSel = i; store.set('map', i); showIntro();
+      if (!open) { info.replaceChildren(h('b', null, `🔒 Mapa ${i + 1}`), h('span', null, `Odblokujesz ją, gdy obronisz mapę „${MAPS[i - 1].name}”.`)); return; }
+      mapSel = i; store.set('map', i); loadArt(mapArt(i)); showIntro();
     };
     return b;
   });
-  return [h('div', { class: 'maps' }, btns), desc];
+  return [h('div', { class: 'maps' }, chips), info];
 }
 function showIntro() {
   const play = h('button', { class: 'btn primary big', id: 'play' }, 'Graj');
@@ -1622,7 +1736,7 @@ function guideBody(tab) {
       h('li', null, 'Wybierz wieżę na dole i postaw ją obok drogi. Stuknij wieżę, by ją ulepszyć (do poziomu 3) albo sprzedać (zwrot 70%).'),
       h('li', null, 'Na pierwszej mapie co dwie fale dostajesz nową broń: Teslę, Laser i Rakiety.'),
       h('li', null, 'Wieże stojące obok siebie (po skosie też) tworzą kombinacje — zakładka 🔗.'),
-      h('li', null, 'Obroń mapę przez 12 fal, a odblokujesz następną — z innym układem drogi i nowymi bossami.'),
+      h('li', null, `Obroń mapę przez 12 fal, a odblokujesz następną. Map jest ${MAPS.length}: każda ma inny układ drogi i nowych bossów, a od trzeciej — własną zasadę (lód, mgła, platformy na lawie, kilka wejść…).`),
       h('li', null, 'Przycisk 1×/2×/4× przyspiesza grę, gdy wiesz, co się dzieje.')),
     h('p', { class: 'keys' }, 'Skróty: 1–6 — wieże · Spacja — fala · F — tempo · U / S — ulepsz / sprzedaj · K — kombinacje · H — poradnik · Esc — anuluj')];
   if (tab === 'towers') return [h('div', { class: 'legend' }, TOWER_KEYS.map((k) => h('div', null, iconCanvas(k, 42), h('b', null, `${TOWERS[k].name} · ${TOWERS[k].cost} 🪙`), TOWERS[k].role,
@@ -1677,9 +1791,10 @@ function showEnd(win) {
     kids.push(...diffPicker(), h('div', { class: 'foot row' }, menu, again));
   }
   openOv('end', ...kids);
-  if (next) $('ov').dataset.map = next.id; // the backdrop already shows where you are heading
+  if (next) { keyArt(next); loadArt(mapArt(S.map + 1)); } // the backdrop already shows where you are heading
 }
 function restart() {
+  loadArt(mapArt(mapSel));
   S = newGame(diff, mapSel);
   resize();
   buildType = null; selected = null; pending = null; sellArm = false;
@@ -1687,6 +1802,7 @@ function restart() {
   newCards.clear();
   closeOv();
   playing = true;
+  if (MAP.rule) toast(`${MAP.icon} ${MAP.rule}`);
 }
 
 // ---------- input ----------
@@ -1771,7 +1887,7 @@ window.td = {
   get S() { return S; }, V, FX, TOWERS, WAVES, PATH, COMBOS,
   step(n = 60) { for (let i = 0; i < n; i++) { step(S, DT); handleEvents(); updateFx(DT); } },
   build: (type, c, r) => build(S, type, c, r), upgrade: (t) => upgrade(S, t), sell: (t) => sell(S, t), wave: () => startWave(S),
-  play() { const b = $('play'); if (b) b.click(); }, restart, setDiff(k) { diff = k; }, setMap(i) { mapSel = i; }, MAPS,
+  play() { const b = $('play'); if (b) b.click(); }, restart, setDiff(k) { diff = k; }, setMap(i) { mapSel = i; }, MAPS, get PATHS() { return PATHS; },
   win() { S.over = 'win'; S.ev.push({ type: 'win' }); },
 };
 </script>

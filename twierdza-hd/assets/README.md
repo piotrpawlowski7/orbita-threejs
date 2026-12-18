@@ -18,5 +18,10 @@ obrócone (lufy i wrogowie patrzą w +x, tak jak liczy to gra) i skonwertowane d
 | `rock-1/2.webp` | skały na mapie 2 (zajmują pola, na których nie da się budować) |
 | `boss-skorpion/czerw/faraon.webp` | bossowie mapy 2: Król Skorpionów, Czerw Piasków, Przeklęty Faraon |
 | `key2-wide.webp`, `key2-tall.webp` | tło ekranów dla mapy 2 |
+| `ground-3..10.webp`, `road-3..10.webp` | teren i droga map 3–10: śnieg, bagno, lawa, wybrzeże, cmentarz, jaskinia, wyżyna, obsydian |
+| `rock-3a..10b.webp` | przeszkody map 3–10 (sosna, lód, pień, staw, skała z lawą, palma, beczki, nagrobki, sarkofag, kryształy, stalagmit, menhir, głazy, kolumna, piecyk) |
+| `pad-5.webp` | bazaltowa platforma — na mapie 5 wieże stoją tylko na nich |
+| `boss-*.webp` (24 nowe) | bossowie map 3–10, po trzech na mapę (fale 4, 8 i 12) |
+| `key3..10-wide/tall.webp` | tła ekranów dla map 3–10 |
 
 Grafiki wygenerowane przez AI: przed użyciem komercyjnym trzeba sprawdzić prawa.
