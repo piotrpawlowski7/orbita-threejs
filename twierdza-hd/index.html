@@ -731,7 +731,7 @@ const store = { // only this browser's localStorage: chosen difficulty and which
 let diff = DIFFS[store.get('diff', 'normal')] ? store.get('diff', 'normal') : 'normal';
 // campaign: 'maps' = highest unlocked map, 'won' = "map:difficulty" tags (older saves hold only the difficulty = map 1)
 const wonTags = () => store.get('won', []).map((w) => (w.includes(':') ? w : `${MAPS[0].id}:${w}`));
-const mapsOpen = () => Math.min(MAPS.length - 1, store.get('maps', 0) | 0);
+const mapsOpen = () => Math.min(MAPS.length - 1, Math.max(store.get('maps', 0) | 0, ...wonTags().map((w) => MAPS.findIndex((m) => w.startsWith(m.id + ':')) + 1)));
 let mapSel = Math.min(store.get('map', 0) | 0, mapsOpen());
 const newCards = new Set();
 let buildType = null, selected = null, hover = null, pending = null, upHover = false, sellArm = false, sellTimer = 0, touchMode = false;
@@ -1726,6 +1726,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (ovOpen) {
     if (ovKind === 'guide' && (k === 'escape' || k === 'k' || k === 'h')) { closeGuide(); return; }
+    if (ovKind === 'intro' && (k === 'h' || k === 'k')) { showGuide(k === 'k' ? 'combos' : 'rules', showIntro); return; }
     const b = document.querySelector('#ov .big');
     if ((k === 'enter' || k === ' ') && b) { e.preventDefault(); b.click(); }
     return;
