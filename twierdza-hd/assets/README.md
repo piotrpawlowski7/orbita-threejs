@@ -23,5 +23,9 @@ obrócone (lufy i wrogowie patrzą w +x, tak jak liczy to gra) i skonwertowane d
 | `pad-5.webp` | bazaltowa platforma — na mapie 5 wieże stoją tylko na nich |
 | `boss-*.webp` (24 nowe) | bossowie map 3–10, po trzech na mapę (fale 4, 8 i 12) |
 | `key3..10-wide/tall.webp` | tła ekranów dla map 3–10 |
+| `enemy-shaman/shield/gargoyle/slime.webp` | tryb Advanced: szaman, tarczownik, gargulec, śluz (21 grudnia 2026) |
+| `alchemist.webp`, `banner.webp` | tryb Advanced: nowe wieże Alchemik i Sztandar |
+| `spec-<wieża>-0/1.webp` | tryb Advanced: dwie specjalizacje poziomu 4 dla każdej z 8 wież |
+| `spell-meteor/frost/rage.webp` | tryb Advanced: ikony czarów Meteor, Zamieć, Szał |
 
 Grafiki wygenerowane przez AI: przed użyciem komercyjnym trzeba sprawdzić prawa.

@@ -8,7 +8,7 @@ execFileSync('node', [new URL('extract.mjs', import.meta.url).pathname, out]);
 const G = await import(out);
 let fails = 0;
 const ok = (name, c) => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', name); };
-const fresh = (map = 0, wave = 4) => { const S = G.newGame('normal', map, { adv: true }); S.wave = wave; S.waveActive = true; S.lives = 1e4; S.gold = 1e5; S.queue = [{ t: 1e9, type: 'grunt', p: 0 }]; for (const k of G.TOWER_KEYS) S.unlocked.add(k); return S; };
+const fresh = (map = 0, wave = 4) => { const S = G.newGame('normal', map, { adv: true }); S.wave = wave; S.waveActive = true; S.lives = 1e4; S.gold = 1e5; S.queue = [{ t: 1e9, type: 'grunt', p: 0 }]; for (const k of G.ADV_KEYS) S.unlocked.add(k); return S; };
 const go = (S, sec) => { for (let i = 0; i < sec * 60; i++) G.step(S, 1 / 60); };
 const boss = (S, sk, d = 8) => { const e = G.spawn(S, 'boss', 0); e.d = d; e.sk = sk; e.skT = 0.01; return e; };
 const names = G.MAPS.flatMap((m) => Object.entries(m.bosses).map(([w, b]) => [w, b.name]));
@@ -33,4 +33,21 @@ S = fresh(); e = G.spawn(S, 'grunt', 0); e.d = 6; go(S, 0.1); G.castSpell(S, 'me
 S = fresh(); S.waveActive = false; ok('no spells between waves', G.castSpell(S, 'frost') === 'idle');
 S = G.newGame('normal', 0); S.waveActive = true; ok('no spells in Basic', G.castSpell(S, 'frost') === 'idle' && !G.WAVES_1.flat().some((q) => G.ENEMIES[q[0]].air));
 S = fresh(); S.queue = []; e = G.spawn(S, 'slime', 0); e.d = 6; G.hurt(S, e, 1e5, true, null); go(S, 0.02); ok('wave is not over while slime halves live', S.waveActive);
+// ---- level 4, new towers, targeting
+const spot = (S, type, d = 8) => { const p = G.pathPos(d); let b = null, bd = 9; for (let r = 0; r < 12; r++) for (let c = 0; c < 9; c++) { const q = Math.hypot(c + 0.5 - p.x, r + 0.5 - p.y); if (G.canBuild(S, c, r) && q < bd) { bd = q; b = [c, r]; } } return G.build(S, type, ...b); };
+const elite = (S, type, i, d) => { const t = spot(S, type, d); G.upgrade(S, t); G.upgrade(S, t); G.upgrade(S, t, i); return t; };
+const foe = (S, type, d, hp = 1e6) => { const e = G.spawn(S, type, 0); e.d = d; e.hp = e.maxHp = hp; e.speed = 0.001; return e; };
+S = fresh(); let t = spot(S, 'archer'); G.upgrade(S, t); G.upgrade(S, t); let gold = S.gold; ok('level 4 needs a choice', G.upgrade(S, t) === 'spec' && S.gold === gold); G.upgrade(S, t, 1); ok('choice is stored and paid for', t.level === 4 && t.spec === 1 && S.gold === gold - G.SPECS.archer.up && G.upgrade(S, t, 0) === 'max');
+for (const k of G.ADV_KEYS) for (const i of [0, 1]) { S = fresh(); t = elite(S, k, i); for (let n = 0; n < 5; n++) foe(S, 'brute', 7.6 + n * 0.25); go(S, 6); const dealt = S.towers.reduce((a, x) => a + x.dmg, 0); ok(`${k}: ${G.SPECS[k].of[i].name}`, k === 'banner' ? dealt === 0 : dealt > 100); }
+S = fresh(); t = elite(S, 'cannon', 1); e = foe(S, 'brute', 8); const a0 = e.armor; go(S, 8); ok('Burząca strips armour', a0 > 0 && e.armor === 0);
+S = fresh(); t = elite(S, 'archer', 1); const three = [7.6, 8, 8.4].map((d) => foe(S, 'grunt', d)); go(S, 2); ok('Trójstrzał hits three', three.every((x) => x.hp < x.maxHp));
+S = fresh(); t = elite(S, 'frost', 1); e = foe(S, 'grunt', 8); go(S, 1); hp = e.hp; G.hurt(S, e, 100, true, null); ok('Kruchy lód +25%', Math.abs(hp - e.hp - 125) < 0.01);
+S = fresh(); t = elite(S, 'laser', 0); const two = [7.8, 8.2].map((d) => foe(S, 'grunt', d)); go(S, 2); ok('Pryzmat burns two', two.every((x) => x.hp < x.maxHp));
+S = fresh(); t = spot(S, 'alchemist'); e = foe(S, 'brute', 8); go(S, 2.5); ok('poison ticks through armour', e.psnT > 0 && t.dmg > 10); const sh = foe(S, 'shaman', 8.3); e.hp = 1000; G.poison(e, 1, 9, t); go(S, 2.6); ok('poison stops healing', e.hp < 1000);
+S = fresh(6); e = foe(S, 'brute', 8, 1000); e.hp = 500; G.poison(e, 0.001, 9, null); go(S, 2); ok('poison stops the undead rule', e.hp <= 500);
+S = fresh(); t = elite(S, 'alchemist', 1); e = foe(S, 'brute', 8); go(S, 2.5); ok('Kwas eats armour', G.armorOf(e) === 0);
+S = fresh(); t = spot(S, 'archer'); const bn = [[t.c + 1, t.r], [t.c - 1, t.r], [t.c, t.r + 1], [t.c, t.r - 1]].map(([c, r]) => G.build(S, 'banner', c, r)).find((x) => x.id); ok('banner speeds up its neighbour', t.aura === 0.3 && G.haste(t) === 1.3); G.sell(S, bn); const others = S.towers.filter((x) => x.type === 'banner').length; ok('and stops when sold', others > 0 || t.aura === 0);
+S = fresh(); t = spot(S, 'archer'); const far = foe(S, 'grunt', 7.5, 50), big = foe(S, 'grunt', 8, 500), lead = foe(S, 'grunt', 8.5, 50); go(S, 0.02); const stt = G.stats(t);
+ok('targeting: first / strong / last', [['first', lead], ['strong', big], ['last', far]].every(([m, x]) => { t.mode = m; return G.pickTarget(S, t, stt) === x; }));
+S = G.newGame('normal', 0); S.gold = 1e5; ok('Basic: no new towers, no level 4', G.build(S, 'alchemist', 0, 0) === 'locked' && (t = G.build(S, 'archer', 0, 0)) && G.upgrade(S, t) === t && G.upgrade(S, t) === t && G.upgrade(S, t, 0) === 'max' && G.comboList().length === 7);
 console.log(fails ? `${fails} FAILED` : 'all good'); process.exit(fails ? 1 : 0);

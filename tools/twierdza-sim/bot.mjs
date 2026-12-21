@@ -1,5 +1,6 @@
 // A bot that plays like a decent human: random-ish good spots, combos, upgrades, and (in Advanced) spells.
 export const PLAN = ['archer', 'archer', 'cannon', 'frost', 'tesla', 'archer', 'laser', 'cannon', 'rocket', 'laser', 'frost', 'rocket', 'tesla', 'laser', 'archer', 'rocket'];
+export const ADV_PLAN = ['archer', 'archer', 'cannon', 'frost', 'alchemist', 'tesla', 'archer', 'banner', 'laser', 'cannon', 'rocket', 'laser', 'alchemist', 'rocket', 'tesla', 'laser', 'archer', 'rocket'];
 export function makeBot(G) {
   let seed = 1;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), cache = {};
@@ -18,22 +19,27 @@ export function makeBot(G) {
   }
   function pickSpot(S, type, o, spots) {
     let free = spots[type].filter((s) => G.canBuild(S, s.c, s.r));
+    if (type === 'banner') return free.map((s) => ({ ...s, sc: S.towers.filter((t) => t.type !== 'banner' && !t.aura && Math.abs(t.c - s.c) < 2 && Math.abs(t.r - s.r) < 2).length })).sort((a, b) => b.sc - a.sc)[0];
     if (o.combo) free = free.map((s) => ({ ...s, sc: s.cov + o.combo * G.combosAt(S, type, s.c, s.r).length })).sort((a, b) => b.sc - a.sc);
     if (o.random) free = free.slice(0, o.random);
     return o.random ? free[Math.floor(rnd() * free.length)] : free[0];
   }
   function spend(S, o, spots) {
-    const plan = o.plan || PLAN, maxL = G.maxLevel ? G.maxLevel() : 3;
+    const plan = o.plan || (S.adv ? ADV_PLAN : PLAN), maxL = G.maxLevel ? G.maxLevel() : 3;
     for (let guard = 0; guard < 60; guard++) {
-      const n = S.towers.length, want = n < Math.min(o.cap || 99, 2 + Math.ceil(S.wave * (o.density || 1)));
+      const n = S.towers.length, want = n < Math.min(o.cap || 99, 2 + Math.ceil(S.wave * (o.density || (S.adv ? 0.75 : 1))));
       const cand = S.towers.filter((t) => t.level < Math.min(3, maxL) && (t.type !== 'frost' || t.level < 2)).sort((a, b) => a.level - b.level)[0];
-      const spec = maxL > 3 && !cand && !o.noSpec ? S.towers.filter((t) => t.level === 3).sort((a, b) => b.dmg - a.dmg)[0] : null;
       const room = pickSpot(S, 'archer', {}, spots);
-      if ((!want || !room) && (cand || spec)) {
-        const t = cand || spec, r = cand ? G.upgrade(S, t) : G.upgrade(S, t, o.spec ? (o.spec[t.type] ?? (rnd() < 0.5 ? 0 : 1)) : rnd() < 0.5 ? 0 : 1);
-        if (r !== t) break;
-        continue;
-      }
+      if (maxL > 3) { // Advanced: half the time feed the best tower (this is how level 4 happens), otherwise even things out
+        const ups = S.towers.filter((t) => G.upCost(t) != null && (t.level < 3 || !o.noSpec) && (n >= 6 || t.level < 3));
+        if ((!want || !room) && ups.length) {
+          const fav = o.focus && ups.filter((t) => t.type === o.focus).sort((a, b) => b.level - a.level)[0];
+          const t = fav ? fav : rnd() < 0.5 ? ups.sort((a, b) => b.dmg - a.dmg)[0] : ups.sort((a, b) => a.level - b.level)[0];
+          const pick = o.spec && o.spec[t.type] != null ? o.spec[t.type] : rnd() < 0.5 ? 0 : 1;
+          if (G.upgrade(S, t, t.level === 3 ? pick : undefined) !== t) break;
+          continue;
+        }
+      } else if ((!want || !room) && cand) { if (G.upgrade(S, cand) !== cand) break; continue; }
       let type;
       for (let i = 0; i < plan.length && !type; i++) { const t = plan[(n + i) % plan.length]; if (S.unlocked.has(t)) type = t; }
       const s = type && pickSpot(S, type, o, spots);
@@ -59,7 +65,8 @@ export function makeBot(G) {
   // o: { combo, random, density, spells, plan, spec, noSpec, cap }
   return function run(map, diff, o = {}, sd = 1, opts = {}) {
     seed = sd;
-    const S = G.newGame(diff, map, opts), spots = spotsFor(map, S.adv), last = o.waves || G.G_().WAVES.length;
+    const S = G.newGame(diff, map, opts); S.gold += o.bonus || 0;
+    const spots = spotsFor(map, S.adv), last = o.waves || G.G_().WAVES.length;
     let acc = 0;
     while (S.wave < last && !S.over) {
       spend(S, o, spots);

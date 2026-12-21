@@ -51,6 +51,23 @@
   .spell.on { border-color: var(--acc); box-shadow: 0 0 0 2px rgba(255, 138, 61, .6) inset; }
   .spell.ready { animation: ready .5s ease-out; }
   @keyframes ready { 40% { box-shadow: 0 0 18px rgba(150, 190, 255, .9); transform: scale(1.05); } }
+  .spell img { position: relative; width: 24px; height: 24px; margin: -4px 0; }
+  .spell.cd img { opacity: .5; }
+  #ov .al img { width: 28px; height: 28px; flex: none; }
+  #pmode { height: 34px; padding: 0 9px; border-radius: 10px; border: 1px solid var(--line); background: transparent; font-weight: 800; font-size: 12px; white-space: nowrap; display: none; }
+  #pmode.show { display: block; }
+  #pspec { display: none; grid-template-columns: 1fr 1fr; gap: 7px; }
+  #pspec.show { display: grid; }
+  #pspec button { display: grid; grid-template-columns: 34px 1fr; column-gap: 7px; align-items: center; text-align: left; padding: 6px 8px; border-radius: 12px; border: 1px solid rgba(255, 209, 102, .5); background: rgba(255, 209, 102, .1); font-size: 13px; font-weight: 800; }
+  #pspec button:disabled { opacity: .5; }
+  #pspec canvas { width: 34px; height: 34px; grid-row: 1 / span 2; }
+  #pspec small { color: var(--mut); font-size: 11px; font-weight: 600; line-height: 1.2; }
+  #pspec b i { font-style: normal; color: var(--gold); }
+  #ov .legend.sp { grid-template-columns: 1fr; gap: 6px; text-align: left; }
+  #ov .legend.sp > div { display: grid; grid-template-columns: 34px 1fr; gap: 0 9px; align-items: center; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+  #ov .legend.sp canvas { width: 34px; height: 34px; margin: 0; grid-row: 1 / span 2; }
+  #ov .legend.sp small { color: var(--mut); font-weight: 600; font-size: 11.5px; }
+  #ov .legend.sp small b { display: inline; font-size: 11.5px; color: var(--acc2); }
   #ov .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 9px; border-radius: 13px; background: rgba(0, 0, 0, .38); border: 1px solid var(--line); }
   #ov .mode button { padding: 8px 6px; border: 0; border-radius: 10px; background: transparent; font-weight: 800; color: var(--mut); }
   #ov .mode button.on { background: linear-gradient(180deg, var(--acc2), var(--acc)); color: #2a1205; }
@@ -206,6 +223,11 @@
     .card .cn { font-size: 10.5px; }
     .card .cc { font-size: 10.5px; white-space: nowrap; }
     .card .cr { display: none; }
+    #cards.eight { grid-template-columns: repeat(8, 1fr); gap: 4px; }
+    #cards.eight .cn, #cards.eight .key { display: none; }
+    #cards.eight .card { padding: 8px 0 6px; }
+    #cards.eight .card canvas { width: 32px; height: 32px; }
+    #cards.eight .cc { font-size: 10.5px; letter-spacing: -.02em; }
     .stat { padding: 6px 8px; }
   }
   @media (hover: none) { .card .key, #ov .keys { display: none; } }
@@ -224,6 +246,10 @@
     #pstats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 10px; font-size: 11.5px; }
     #pstats div { white-space: nowrap; overflow: hidden; }
     #pcombo { display: none; }
+    #pspec.show ~ .pbtns { grid-template-columns: 1fr; }
+    #panel:has(#pspec.show) #pstats { display: none; }
+    .ptop .pn { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pmode { height: 30px; padding: 0 7px; }
     .pbtns .btn { padding: 8px 6px; }
   }
   @media (min-aspect-ratio: 5/4) {
@@ -274,9 +300,10 @@
     <div id="hint"></div>
     <div id="cards"></div>
     <div id="panel" class="glass">
-      <div class="ptop"><canvas id="pico"></canvas><div class="pn"><b id="pname"></b><small id="plvl"></small></div><button id="pclose" title="Zamknij (Esc)">✕</button></div>
+      <div class="ptop"><canvas id="pico"></canvas><div class="pn"><b id="pname"></b><small id="plvl"></small></div><button id="pmode" title="Do kogo strzela (T)"></button><button id="pclose" title="Zamknij (Esc)">✕</button></div>
       <div id="pstats"></div>
       <div id="pcombo"></div>
+      <div id="pspec"></div>
       <div class="pbtns"><button class="btn primary" id="pup"></button><button class="btn" id="psell"></button></div>
     </div>
   </footer>
@@ -315,8 +342,45 @@ const TOWERS = {
     { dmg: 24, rate: 2.4, range: 3.6, missiles: 2, splash: 0.7 },
     { dmg: 36, rate: 2.2, range: 3.9, missiles: 3, splash: 0.8, up: 140 },
     { dmg: 54, rate: 2.0, range: 4.2, missiles: 4, splash: 0.9, up: 220 }] },
+  // Advanced mode only
+  alchemist: { name: 'Alchemik', role: 'trucizna', cost: 100, unlock: 3, levels: [
+    { dot: 13, dur: 3, rate: 1.3, range: 2.5, splash: 0.7 },
+    { dot: 23, dur: 3.2, rate: 1.2, range: 2.7, splash: 0.8, up: 90 },
+    { dot: 38, dur: 3.5, rate: 1.1, range: 2.9, splash: 0.9, up: 150 }] },
+  banner: { name: 'Sztandar', role: 'przyspiesza sąsiadów', cost: 90, unlock: 5, levels: [
+    { aura: 0.3, range: 1.5 }, { aura: 0.45, range: 1.5, up: 75 }, { aura: 0.6, range: 1.5, up: 120 }] },
 };
 const TOWER_KEYS = ['archer', 'cannon', 'frost', 'tesla', 'laser', 'rocket'];
+const ADV_KEYS = [...TOWER_KEYS, 'alchemist', 'banner'];
+// Advanced: level 4 is a choice between two specialisations (for this game only, nothing carries over)
+const SPECS = {
+  archer: { up: 130, of: [
+    { name: 'Kusznik', desc: 'przebija pancerz, daleki zasięg', col: '255,196,90', dmg: 44, rate: 0.62, range: 3.7, pierce: true },
+    { name: 'Trójstrzał', desc: 'strzela do 3 celów naraz', col: '120,230,130', dmg: 18, rate: 0.36, range: 3.2, multi: 3 }] },
+  cannon: { up: 170, of: [
+    { name: 'Moździerz', desc: 'bardzo daleko, wielki obszar', col: '255,130,60', dmg: 88, rate: 1.7, range: 4.0, splash: 1.6 },
+    { name: 'Burząca', desc: 'każde trafienie zdziera 1,5 pancerza', col: '150,190,255', dmg: 72, rate: 1.2, range: 2.9, splash: 1.2, sunder: 1.5 }] },
+  frost: { up: 130, of: [
+    { name: 'Lodowiec', desc: 'co 4. impuls zamraża na 0,9 s', col: '120,160,255', dmg: 9, rate: 0.8, range: 2.8, slow: 0.55, dur: 1.8, freeze: 4 },
+    { name: 'Kruchy lód', desc: 'wrogowie w zasięgu dostają +25% obrażeń', col: '225,170,255', dmg: 9, rate: 0.8, range: 2.8, slow: 0.55, dur: 2, brittle: 0.25 }] },
+  tesla: { up: 180, of: [
+    { name: 'Burza', desc: 'piorun skacze 9 razy i nie słabnie', col: '190,130,255', dmg: 33, rate: 0.65, range: 2.9, chain: 9, keep: true },
+    { name: 'Ogłuszacz', desc: 'trafieni stają na 0,35 s', col: '255,225,110', dmg: 40, rate: 0.7, range: 2.9, chain: 5, jolt: 0.35 }] },
+  laser: { up: 220, of: [
+    { name: 'Pryzmat', desc: 'druga wiązka na drugi cel', col: '110,240,255', dps: 37, ramp: 3.5, range: 3.2, beams: 2 },
+    { name: 'Wypalanie', desc: 'nie stygnie przy zmianie celu', col: '255,150,40', dps: 46, ramp: 4.2, range: 3.2, hot: true }] },
+  rocket: { up: 260, of: [
+    { name: 'Rój', desc: '8 rakiet w salwie', col: '255,120,190', dmg: 42, rate: 1.9, range: 4.4, missiles: 8, splash: 0.8 },
+    { name: 'Głowica', desc: 'jedna ogromna rakieta', col: '255,90,60', dmg: 330, rate: 2.6, range: 5, missiles: 1, splash: 1.9 }] },
+  alchemist: { up: 170, of: [
+    { name: 'Zaraza', desc: 'trucizna przeskakuje na sąsiadów', col: '190,255,80', dot: 50, dur: 4, rate: 1.1, range: 3, splash: 0.95, spread: true },
+    { name: 'Kwas', desc: 'zatruci tracą 4 pancerza', col: '255,235,80', dot: 56, dur: 3.5, rate: 1, range: 3, splash: 1, acid: 4 }] },
+  banner: { up: 140, of: [
+    { name: 'Werble', desc: 'sąsiedzi strzelają o 90% szybciej', col: '255,120,80', aura: 0.9, range: 1.5 },
+    { name: 'Skarbiec', desc: '+50% złota z zabić sąsiadów', col: '255,215,90', aura: 0.6, loot: 0.5, range: 1.5 }] },
+};
+const MODES = { first: ['Pierwszy', 'najbliżej zamku'], strong: ['Najsilniejszy', 'najwięcej życia'], last: ['Ostatni', 'najdalej od zamku'] };
+const MODE_KEYS = Object.keys(MODES);
 const RAMP_TIME = 2.5; // seconds for a laser to reach full power on one target
 
 // towers standing next to each other (diagonals count) power each other up
@@ -328,8 +392,11 @@ const COMBOS = [
   { id: 'over', a: 'laser', b: 'tesla', name: 'Przeładowanie', desc: 'laser rozgrzewa się 2× szybciej', who: ['laser'], m: { ramp: 2 }, col: '205,145,255' },
   { id: 'arty', a: 'cannon', b: 'rocket', name: 'Artyleria', desc: 'armata i rakiety: +30% obszaru', who: ['cannon', 'rocket'], m: { splash: 1.3 }, col: '255,140,60' },
   { id: 'guide', a: 'archer', b: 'rocket', name: 'Naprowadzanie', desc: 'rakiety: +1 pocisk w salwie', who: ['rocket'], m: { missiles: 1 }, col: '120,255,170' },
+  { id: 'venom', a: 'archer', b: 'alchemist', name: 'Zatrute groty', desc: 'strzały łucznika zatruwają', who: ['archer'], m: { venom: 10 }, col: '170,240,80', adv: true },
+  { id: 'gas', a: 'cannon', b: 'alchemist', name: 'Gaz bojowy', desc: 'armata: +40% obrażeń w zatrutych', who: ['cannon'], m: { gas: 1.4 }, col: '230,220,80', adv: true },
+  { id: 'cryo', a: 'frost', b: 'alchemist', name: 'Trujący szron', desc: 'trucizna trwa 2× dłużej', who: ['alchemist'], m: { linger: 2 }, col: '120,240,200', adv: true },
 ];
-const BASE_MODS = { dmg: 1, crush: 1, chain: 0, ramp: 1, splash: 1, missiles: 0, ice: 0 };
+const BASE_MODS = { dmg: 1, crush: 1, chain: 0, ramp: 1, splash: 1, missiles: 0, ice: 0, venom: 0, gas: 1, linger: 1 };
 
 const ENEMIES = {
   grunt: { name: 'Piechur', hp: 26, speed: 1.3, gold: 4, r: 0.22 },
@@ -471,9 +538,9 @@ const ADV_ADD = {
 };
 // hp = enemy health multiplier in Advanced (tuned by tools/twierdza-sim), w = which newcomers this map favours
 const ADV_MAPS = {
-  dolina: { hp: 1.05 }, kanion: { hp: 1.3, w: { slime: 1.3 } }, przelecz: { hp: 1, w: { gargoyle: 1.3 } }, bagna: { hp: 1.05, w: { slime: 1.5 } },
-  wulkan: { hp: 0.65, w: { shield: 1.3 } }, zatoka: { hp: 0.95, w: { gargoyle: 1.2 } }, nekropolia: { hp: 0.7, w: { shaman: 1.5 } },
-  jaskinie: { hp: 0.65, w: { shield: 1.5, gargoyle: 0 } }, szczyty: { hp: 1, w: { gargoyle: 1.5 } }, cytadela: { hp: 0.75, w: { shaman: 1.3, shield: 1.2 } },
+  dolina: { hp: 1.15 }, kanion: { hp: 1.3, w: { slime: 1.3 } }, przelecz: { hp: 1.15, w: { gargoyle: 1.3 } }, bagna: { hp: 1.25, w: { slime: 1.5 } },
+  wulkan: { hp: 0.7, w: { shield: 1.3 } }, zatoka: { hp: 1, w: { gargoyle: 1.2 } }, nekropolia: { hp: 0.65, w: { shaman: 1.5 } },
+  jaskinie: { hp: 0.85, w: { shield: 1.5, gargoyle: 0 } }, szczyty: { hp: 1.15, w: { gargoyle: 1.5 } }, cytadela: { hp: 0.85, w: { shaman: 1.3, shield: 1.2 } },
 };
 const thin = (n) => Math.max(1, Math.round(n * 0.85));
 function advWaves(M) {
@@ -494,7 +561,8 @@ function setMap(i, adv = false) {
   ROCKS = new Set((MAP.rocks || []).map(key));
   PADS = MAP.pads ? new Set(MAP.pads.map(key)) : null; // lava maps: towers only on these tiles
   LV = {}; // tower stats on this map (fog shortens every range)
-  for (const k of TOWER_KEYS) LV[k] = TOWERS[k].levels.map((l) => ({ ...l, range: l.range * (MAP.range || 1) }));
+  const far = (k, l) => ({ ...l, range: l.range * (k === 'banner' ? 1 : MAP.range || 1) });
+  for (const k of ADV_KEYS) { LV[k] = TOWERS[k].levels.map((l) => far(k, l)); LV[k].spec = SPECS[k].of.map((l) => far(k, l)); }
   return MAP;
 }
 const hpScale = (w) => 1 + 0.12 * (w - 1) + 0.024 * (w - 1) ** 2;
@@ -549,12 +617,15 @@ function pathPos(d, P = PATH) {
 
 function newGame(diff = 'normal', map = 0, opts = {}) {
   const D = DIFFS[diff] || DIFFS.normal, M = setMap(map, !!opts.adv);
-  return { adv: ADV, spell: { meteor: 0, frost: 0, rage: 0 }, falls: [], births: [], casts: 0, diff, D, map: MAPS.indexOf(M), gold: D.startGold + M.gold, lives: D.lives, wave: 0, waveActive: false, waveT: 0, queue: [], enemies: [], towers: [], shots: [],
+  return { adv: ADV, spell: { meteor: 0, frost: 0, rage: 0 }, falls: [], births: [], casts: 0, lucky: 0, diff, D, map: MAPS.indexOf(M), gold: D.startGold + M.gold, lives: D.lives, wave: 0, waveActive: false, waveT: 0, queue: [], enemies: [], towers: [], shots: [],
     ev: [], time: 0, over: null, kills: 0, leaks: 0, earned: 0, uid: 0,
-    unlocked: new Set(TOWER_KEYS.filter((k) => M.unlockAll || !TOWERS[k].unlock)), found: new Set(), links: [] };
+    unlocked: new Set(towerKeys().filter((k) => M.unlockAll || !TOWERS[k].unlock)), found: new Set(), links: [] };
 }
-const stats = (t) => LV[t.type][t.level - 1];
-const upCost = (t) => (t.level < MAX_LEVEL ? TOWERS[t.type].levels[t.level].up : null);
+const towerKeys = () => (ADV ? ADV_KEYS : TOWER_KEYS);
+const maxLevel = () => (ADV ? MAX_LEVEL + 1 : MAX_LEVEL);
+const comboList = () => (ADV ? COMBOS : COMBOS.filter((k) => !k.adv));
+const stats = (t) => (t.level > MAX_LEVEL ? LV[t.type].spec[t.spec] : LV[t.type][t.level - 1]);
+const upCost = (t) => (t.level < MAX_LEVEL ? TOWERS[t.type].levels[t.level].up : ADV && t.level === MAX_LEVEL ? SPECS[t.type].up : null);
 const sellValue = (t) => Math.floor(t.spent * SELL_RATE);
 const towerAt = (S, c, r) => S.towers.find((t) => t.c === c && t.r === r) || null;
 const isPath = (c, r) => CELLS.has(r * COLS + c);
@@ -562,7 +633,7 @@ const inGrid = (c, r) => c >= 0 && r >= 0 && c < COLS && r < ROWS;
 const isRock = (c, r) => ROCKS.has(r * COLS + c);
 const isPad = (c, r) => !PADS || PADS.has(r * COLS + c);
 const canBuild = (S, c, r) => inGrid(c, r) && !isPath(c, r) && !isRock(c, r) && isPad(c, r) && !towerAt(S, c, r);
-const combosFor = (a, b) => COMBOS.filter((k) => (k.a === a && k.b === b) || (k.a === b && k.b === a));
+const combosFor = (a, b) => comboList().filter((k) => (k.a === a && k.b === b) || (k.a === b && k.b === a));
 // combos a tower of `type` would join if it stood on (c, r)
 function combosAt(S, type, c, r) {
   const out = [];
@@ -586,6 +657,15 @@ function refreshCombos(S) {
       if (!old.has(key)) { S.ev.push({ type: 'link', k, t, u, first: !S.found.has(k.id) }); S.found.add(k.id); }
     }
   }
+  if (S.adv) refreshAuras(S);
+}
+function refreshAuras(S) { // banners speed up the eight tiles around them; two banners do not add up
+  for (const t of S.towers) { t.aura = 0; t.loot = 0; }
+  for (const b of S.towers) if (b.type === 'banner') for (const t of S.towers) {
+    if (t.type === 'banner' || Math.abs(t.c - b.c) > 1 || Math.abs(t.r - b.r) > 1) continue;
+    const st = stats(b);
+    t.aura = Math.max(t.aura, st.aura); t.loot = Math.max(t.loot, st.loot || 0);
+  }
 }
 
 function build(S, type, c, r) {
@@ -595,16 +675,19 @@ function build(S, type, c, r) {
   if (S.gold < cost) return 'gold';
   S.gold -= cost;
   const t = { id: ++S.uid, type, c, r, x: c + 0.5, y: r + 0.5, level: 1, spent: cost, cd: 0.25, angle: 0, recoil: 0, kills: 0, dmg: 0,
-    heat: 0, tgt: null, combos: [], m: { ...BASE_MODS }, stun: 0, rage: 0 };
+    heat: 0, tgt: null, combos: [], m: { ...BASE_MODS }, stun: 0, rage: 0, aura: 0, loot: 0, spec: null, mode: null, pulses: 0 };
   S.towers.push(t);
   refreshCombos(S);
   return t;
 }
-function upgrade(S, t) {
+function upgrade(S, t, spec) {
   const cost = upCost(t);
   if (cost == null) return 'max';
+  if (t.level === MAX_LEVEL && !SPECS[t.type].of[spec]) return 'spec';
   if (S.gold < cost) return 'gold';
   S.gold -= cost; t.spent += cost; t.level++;
+  if (t.level > MAX_LEVEL) t.spec = spec;
+  if (t.type === 'banner') refreshAuras(S);
   return t;
 }
 function sell(S, t) {
@@ -667,10 +750,12 @@ function flushBirths(S) {
   S.births.length = 0;
 }
 // armour removes a flat amount per hit, but every hit still does at least 25%
-const effDmg = (e, dmg, pierce) => (pierce ? dmg : Math.max(dmg * 0.25, dmg - e.armor));
+const armorOf = (e) => (e.acid > 0 && e.psnT > 0 ? Math.max(0, e.armor - e.acid) : e.armor);
+const effDmg = (e, dmg, pierce) => (pierce ? dmg : Math.max(dmg * 0.25, dmg - armorOf(e)));
 function hurt(S, e, dmg, pierce, t, soft) {
   if (e.dead) return;
   if (e.diveT > 0) return;
+  if (e.britT > 0) dmg *= 1.25;
   if (e.block > 0) { // shield bearer: whole hits bounce off; a beam grinds the shield down
     e.block -= soft ? 0.08 : 1;
     if (!soft || e.block <= 0) S.ev.push({ type: 'block', e, gone: e.block <= 0 });
@@ -688,6 +773,7 @@ function hurt(S, e, dmg, pierce, t, soft) {
   if (t) t.dmg += v;
   if (e.hp <= 0.001) {
     e.dead = true; S.gold += e.gold; S.earned += e.gold; S.kills++;
+    if (t && t.loot && !e.boss) { const x = S.lucky + e.gold * t.loot, g = Math.floor(x); S.lucky = x - g; S.gold += g; S.earned += g; } // fractions add up
     if (t) t.kills++;
     S.ev.push({ type: 'kill', e });
     if (e.split) birth(S, e, 'blob', e.split);
@@ -698,13 +784,21 @@ const chill = (e, slow, dur) => { e.chargeT = 0; e.slow = Math.max(e.slow, slow 
 const inRange = (t, e, R) => (e.x - t.x) ** 2 + (e.y - t.y) ** 2 <= R * R;
 const visible = (e) => e.d > 0.55 && !(e.diveT > 0); // not targetable while still off the board (or under the ground)
 const vel = (e) => (e.stunT > 0 ? 0 : e.speed * (1 - e.slow) * (e.chargeT > 0 ? 2.6 : 1) * (e.fury ? 1.45 : 1));
-const haste = (t) => (t.rage > 0 ? 2 : 1);
-function pickTarget(S, t, st, strong) {
-  const ground = t.type === 'cannon'; // shells cannot reach flyers
+const haste = (t) => (t.rage > 0 ? 2 : 1) * (1 + (t.aura || 0));
+function poison(e, dot, dur, t, st = {}) { // the strongest dose counts; it also stops all healing
+  if (e.dead || e.block > 0) return;
+  if (!(e.psnT > 0) || dot >= e.psn) { e.psn = dot; e.psnBy = t; }
+  e.psnT = Math.max(e.psnT || 0, dur);
+  if (st.acid) e.acid = st.acid;
+  if (st.spread) e.spread = 0.8;
+}
+const better = (mode, a, b) => (mode === 'last' ? a.left > b.left : mode === 'strong' ? a.maxHp > b.maxHp || (a.maxHp === b.maxHp && a.left < b.left) : a.left < b.left);
+function pickTarget(S, t, st, strong, skip) {
+  const ground = t.type === 'cannon', mode = t.mode || (strong ? 'strong' : 'first'); // shells cannot reach flyers
   let best = null; // "first": closest to the castle and not already doomed by arrows in flight; "strong": the toughest one
   for (const e of S.enemies) {
-    if (e.dead || !visible(e) || (ground && e.air) || e.hp - e.incoming <= 0 || !inRange(t, e, st.range)) continue;
-    if (!best || (strong ? e.maxHp > best.maxHp || (e.maxHp === best.maxHp && e.left < best.left) : e.left < best.left)) best = e;
+    if (e.dead || !visible(e) || (ground && e.air) || (skip && skip.includes(e)) || e.hp - e.incoming <= 0 || !inRange(t, e, st.range)) continue;
+    if (!best || better(mode, e, best)) best = e;
   }
   return best;
 }
@@ -714,7 +808,8 @@ function explode(S, x, y, dmg, R, t, crush) {
     const dd = Math.max(0, Math.hypot(e.x - x, e.y - y) - e.r * 0.5);
     if (dd > R) continue;
     const f = dd <= R * 0.4 ? 1 : 1 - (0.5 * (dd - R * 0.4)) / (R * 0.6);
-    hurt(S, e, dmg * f * (e.slow > 0 ? crush : 1), false, t);
+    if (t.level > MAX_LEVEL && t.type === 'cannon' && stats(t).sunder) e.armor = Math.max(0, e.armor - stats(t).sunder);
+    hurt(S, e, dmg * f * (e.slow > 0 ? crush : 1) * (e.psnT > 0 ? t.m.gas : 1), false, t);
   }
   S.ev.push({ type: 'boom', x, y, r: R, kind: t.type });
 }
@@ -732,20 +827,23 @@ function zap(S, t, st, first) {
     hits.push(best); cur = best;
   }
   const pts = [[t.x, t.y]];
-  hits.forEach((e, i) => { pts.push([e.x, e.y]); hurt(S, e, st.dmg * 0.85 ** i, false, t); });
+  hits.forEach((e, i) => { pts.push([e.x, e.y]); hurt(S, e, st.keep ? st.dmg : st.dmg * 0.85 ** i, false, t); if (st.jolt && !e.boss) e.stunT = Math.max(e.stunT, st.jolt); });
   S.ev.push({ type: 'zap', pts });
 }
 function laserStep(S, t, st, dt) {
   let e = t.tgt;
   if (!e || e.dead || e.diveT > 0 || !inRange(t, e, st.range)) { // keeps burning the same target until it dies or walks away
     const n = pickTarget(S, t, st, true);
-    if (n !== e) { t.heat *= 0.35; if (n) S.ev.push({ type: 'beam', t }); }
+    if (n !== e) { if (!st.hot) t.heat *= 0.35; if (n) S.ev.push({ type: 'beam', t }); }
     t.tgt = e = n;
   }
-  if (!e) { t.heat = Math.max(0, t.heat - dt * 0.8); return; }
+  if (!e) { t.tgt2 = null; t.heat = Math.max(0, t.heat - dt * (st.hot ? 0.15 : 0.8)); return; }
   t.heat = Math.min(1, t.heat + (dt * t.m.ramp) / RAMP_TIME);
   t.angle = Math.atan2(e.y - t.y, e.x - t.x);
   hurt(S, e, st.dps * (1 + (st.ramp - 1) * t.heat) * dt, true, t, true);
+  if (!st.beams) return;
+  if (!t.tgt2 || t.tgt2 === e || t.tgt2.dead || t.tgt2.diveT > 0 || !inRange(t, t.tgt2, st.range)) t.tgt2 = pickTarget(S, t, st, true, [e]);
+  if (t.tgt2) hurt(S, t.tgt2, st.dps * (1 + (st.ramp - 1) * t.heat) * dt, true, t, true);
 }
 
 // ---------- Advanced: spells and boss skills ----------
@@ -777,7 +875,7 @@ function useSkill(S, e, k) {
   else if (k === 'shield') { e.shield = e.shieldMax = e.maxHp * 0.09; e.shieldT = 6; }
   else if (k === 'charge') { e.chargeT = 2.2; e.slow = 0; e.slowT = 0; }
   else if (k === 'dive') e.diveT = 2;
-  else if (k === 'heal') { for (const x of S.enemies) if (!x.dead && Math.hypot(x.x - e.x, x.y - e.y) <= 2.3) x.hp = Math.min(x.maxHp, x.hp + x.maxHp * (x.boss ? 0.04 : 0.25)); }
+  else if (k === 'heal') { for (const x of S.enemies) if (!x.dead && !(x.psnT > 0) && Math.hypot(x.x - e.x, x.y - e.y) <= 2.3) x.hp = Math.min(x.maxHp, x.hp + x.maxHp * (x.boss ? 0.04 : 0.25)); }
   else if (k === 'stun') {
     const hit = S.towers.map((t) => ({ t, d: Math.hypot(t.x - e.x, t.y - e.y) })).filter((o) => o.d <= 2.8).sort((a, b) => a.d - b.d).slice(0, 3);
     for (const { t } of hit) if (!(t.rage > 0)) { t.stun = 3.5; t.heat = 0; }
@@ -787,12 +885,19 @@ function useSkill(S, e, k) {
 }
 const ACTIVE = new Set(['summon', 'shield', 'stun', 'charge', 'heal', 'dive']);
 function advEnemy(S, e, dt) {
-  for (const k of ['stunT', 'chargeT', 'diveT', 'ice']) if (e[k] > 0) e[k] -= dt;
+  for (const k of ['stunT', 'chargeT', 'diveT', 'ice', 'britT']) if (e[k] > 0) e[k] -= dt;
+  if (e.psnT > 0) {
+    e.psnT -= dt;
+    if (e.spread > 0 && (e.spread -= dt) <= 0) for (const x of S.enemies) if (!x.dead && !(x.psnT > 0) && visible(x) && Math.hypot(x.x - e.x, x.y - e.y) <= 1.1) { poison(x, e.psn * 0.85, 3, e.psnBy, { spread: true }); }
+    hurt(S, e, e.psn * dt, true, e.psnBy, true);
+    if (e.psnT <= 0) { e.acid = 0; e.spread = 0; }
+    if (e.dead) return;
+  }
   if (e.shieldT > 0 && (e.shieldT -= dt) <= 0) e.shield = 0;
   if (e.heal && !(e.stunT > 0) && (e.healT -= dt) <= 0) {
     e.healT = 2.5;
     let any = false;
-    for (const x of S.enemies) if (x !== e && !x.dead && x.hp < x.maxHp && Math.hypot(x.x - e.x, x.y - e.y) <= 1.7) { any = true; x.hp = Math.min(x.maxHp, x.hp + x.maxHp * (x.boss ? 0.015 : e.heal)); }
+    for (const x of S.enemies) if (x !== e && !x.dead && !(x.psnT > 0) && x.hp < x.maxHp && Math.hypot(x.x - e.x, x.y - e.y) <= 1.7) { any = true; x.hp = Math.min(x.maxHp, x.hp + x.maxHp * (x.boss ? 0.015 : e.heal)); }
     if (any) S.ev.push({ type: 'mend', e });
   }
   if (!e.sk || !visible(e)) return;
@@ -823,7 +928,7 @@ function step(S, dt) {
     if (e.dead) continue;
     if (e.slowT > 0 && (e.slowT -= dt) <= 0) e.slow = 0;
     e.flash = Math.max(0, e.flash - dt);
-    if (MAP.regen && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * MAP.regen * (e.boss ? 0.4 : 1) * dt); // undead knit back together
+    if (MAP.regen && e.hp < e.maxHp && !(e.psnT > 0)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * MAP.regen * (e.boss ? 0.4 : 1) * dt); // undead knit back together
     const P = roadOf(e);
     e.d += vel(e) * dt;
     const p = pathPos(e.d, P);
@@ -836,18 +941,22 @@ function step(S, dt) {
   for (const t of S.towers) {
     const st = stats(t), m = t.m;
     t.recoil = Math.max(0, t.recoil - dt * 3);
-    if (t.stun > 0) { t.tgt = null; continue; }
+    if (t.type === 'banner') continue;
+    if (t.stun > 0) { t.tgt = null; t.tgt2 = null; continue; }
     if (t.type === 'laser') { laserStep(S, t, st, dt * haste(t)); continue; }
     if ((t.cd -= dt * haste(t)) > 0) continue;
     if (t.type === 'frost') { // pulse: slows (and nicks) everything in range, ignores armour
       let any = false;
+      const deep = st.freeze && (t.pulses + 1) % st.freeze === 0;
       for (const e of S.enemies) {
         if (e.dead || !visible(e) || !inRange(t, e, st.range)) continue;
         any = true;
+        if (st.brittle) e.britT = st.rate + 0.4;
+        if (deep && !e.boss) { e.stunT = Math.max(e.stunT, 0.9); e.ice = Math.max(e.ice || 0, 0.9); }
         chill(e, st.slow, st.dur);
         hurt(S, e, st.dmg, true, t);
       }
-      if (any) { t.cd = st.rate; S.ev.push({ type: 'pulse', t, range: st.range }); }
+      if (any) { t.cd = st.rate; t.pulses++; S.ev.push({ type: 'pulse', t, range: st.range }); }
       continue;
     }
     const e = pickTarget(S, t, st);
@@ -855,19 +964,27 @@ function step(S, dt) {
     t.cd = st.rate;
     t.angle = Math.atan2(e.y - t.y, e.x - t.x);
     if (t.type === 'archer') {
-      const dmg = st.dmg * m.dmg, v = effDmg(e, dmg, false);
-      e.incoming += v;
-      S.shots.push({ kind: 'arrow', x: t.x, y: t.y, ang: t.angle, e, dmg, v, speed: 11, ice: m.ice, t });
+      const hit = [e];
+      while (hit.length < (st.multi || 1)) { const x = pickTarget(S, t, st, false, hit); if (!x) break; hit.push(x); }
+      for (const e of hit) {
+        const dmg = st.dmg * m.dmg, v = effDmg(e, dmg, !!st.pierce);
+        e.incoming += v;
+        S.shots.push({ kind: 'arrow', x: t.x, y: t.y, ang: t.angle, e, dmg, v, speed: 11, ice: m.ice, t, pierce: !!st.pierce });
+      }
     } else if (t.type === 'cannon') { // lob a shell at where the target will be when it lands
       const fl = 0.55, P = roadOf(e), p = pathPos(Math.min(P.len, e.d + vel(e) * fl), P);
       t.angle = Math.atan2(p.y - t.y, p.x - t.x); t.recoil = 1;
       S.shots.push({ kind: 'shell', x0: t.x, y0: t.y, x: t.x, y: t.y, tx: p.x, ty: p.y, age: 0, T: fl, dmg: st.dmg, splash: st.splash * m.splash, crush: m.crush, t });
+    } else if (t.type === 'alchemist') { // a flask: poisons everything where it lands, flyers too
+      const fl = 0.5, P = roadOf(e), p = pathPos(Math.min(P.len, e.d + vel(e) * fl), P);
+      t.angle = Math.atan2(p.y - t.y, p.x - t.x); t.recoil = 1;
+      S.shots.push({ kind: 'flask', x0: t.x, y0: t.y, x: t.x, y: t.y, tx: p.x, ty: p.y, age: 0, T: fl, st, t });
     } else if (t.type === 'tesla') {
       t.recoil = 1;
       zap(S, t, st, e);
     } else { // rockets: a salvo spread over the leading enemies
       const n = st.missiles + m.missiles;
-      const tg = S.enemies.filter((x) => !x.dead && visible(x) && inRange(t, x, st.range)).sort((a, b) => a.left - b.left);
+      const tg = S.enemies.filter((x) => !x.dead && visible(x) && inRange(t, x, st.range)).sort((a, b) => (t.mode && t.mode !== 'first' ? (better(t.mode, a, b) ? -1 : 1) : a.left - b.left));
       for (let i = 0; i < n; i++) {
         const x = tg[i % tg.length];
         S.shots.push({ kind: 'rocket', x: t.x, y: t.y, ang: t.angle + (i - (n - 1) / 2) * 0.55, v: 2.5, e: x, tx: x.x, ty: x.y,
@@ -885,14 +1002,22 @@ function step(S, dt) {
         s.done = true; e.incoming -= s.v;
         if (!e.dead) {
           if (s.ice) chill(e, 0.2, 1);
-          hurt(S, e, s.dmg, false, s.t); S.ev.push({ type: 'hit', x: e.x, y: e.y, ice: s.ice });
+          if (s.t.m.venom) poison(e, s.t.m.venom * (1 + 0.5 * (s.t.level - 1)), 2, s.t);
+          hurt(S, e, s.dmg, s.pierce, s.t); S.ev.push({ type: 'hit', x: e.x, y: e.y, ice: s.ice });
         }
       } else { s.x += (dx / dist) * mv; s.y += (dy / dist) * mv; }
-    } else if (s.kind === 'shell') {
+    } else if (s.kind === 'shell' || s.kind === 'flask') {
       s.age += dt;
       const k = Math.min(1, s.age / s.T);
       s.x = s.x0 + (s.tx - s.x0) * k; s.y = s.y0 + (s.ty - s.y0) * k;
-      if (k >= 1) { s.done = true; explode(S, s.tx, s.ty, s.dmg, s.splash, s.t, s.crush); }
+      if (k >= 1) {
+        s.done = true;
+        if (s.kind === 'shell') explode(S, s.tx, s.ty, s.dmg, s.splash, s.t, s.crush);
+        else {
+          for (const e of S.enemies) if (!e.dead && visible(e) && Math.hypot(e.x - s.tx, e.y - s.ty) - e.r * 0.5 <= s.st.splash) { if (e.block > 0) hurt(S, e, 1, true, s.t); else poison(e, s.st.dot, s.st.dur * s.t.m.linger, s.t, s.st); }
+          S.ev.push({ type: 'splat', x: s.tx, y: s.ty, r: s.st.splash });
+        }
+      }
     } else { // homing rocket: slow launch, then accelerates and turns harder
       if (s.delay > 0) { s.delay -= dt; continue; }
       if (!s.age) S.ev.push({ type: 'launch', s });
@@ -915,7 +1040,7 @@ function step(S, dt) {
     const last = S.wave >= WAVES.length, bonus = last ? 0 : Math.round(waveBonus(S.wave) * S.D.gold);
     S.gold += bonus; S.earned += bonus;
     S.ev.push({ type: 'waveEnd', wave: S.wave, bonus });
-    for (const k of TOWER_KEYS) if (TOWERS[k].unlock === S.wave && !S.unlocked.has(k)) { S.unlocked.add(k); S.ev.push({ type: 'unlock', k }); }
+    for (const k of towerKeys()) if (TOWERS[k].unlock === S.wave && !S.unlocked.has(k)) { S.unlocked.add(k); S.ev.push({ type: 'unlock', k }); }
     if (last) { S.over = 'win'; S.ev.push({ type: 'win' }); }
   }
 }
@@ -944,8 +1069,9 @@ const FX = { scars: [], told: new Set(), white: 0, parts: [], rings: [], texts: 
 // ---------- painted art (generated with Nano Banana); the procedural drawing stays as the fallback ----------
 const BASE_ART = ['base-1', 'base-2', 'base-3', 'head-archer', 'head-cannon', 'head-laser', 'head-rocket', 'frost', 'tesla',
   'enemy-grunt', 'enemy-runner', 'enemy-brute', 'enemy-swarm', 'castle', 'portal'];
+const ADV_ART = ['enemy-shaman', 'enemy-shield', 'enemy-gargoyle', 'enemy-slime', 'spell-meteor', 'spell-frost', 'spell-rage', 'alchemist', 'banner', ...ADV_KEYS.flatMap((k) => [`spec-${k}-0`, `spec-${k}-1`])];
 const IMG = {}, TINT = {}, ICONS = [], ASKED = new Set();
-const HEADS = { archer: 'head-archer', cannon: 'head-cannon', laser: 'head-laser', rocket: 'head-rocket', frost: 'frost', tesla: 'tesla' };
+const HEADS = { archer: 'head-archer', cannon: 'head-cannon', laser: 'head-laser', rocket: 'head-rocket', frost: 'frost', tesla: 'tesla', alchemist: 'alchemist', banner: 'banner' };
 const BOSS_ART = { Herszt: ['boss-herszt', '255,70,60'], Kolos: ['boss-kolos', '255,140,40'], 'Władca Cieni': ['boss-wladca', '190,90,255'],
   'Król Skorpionów': ['boss-skorpion', '140,255,110'], 'Czerw Piasków': ['boss-czerw', '255,170,80'], 'Przeklęty Faraon': ['boss-faraon', '80,240,220'],
   Yeti: ['boss-yeti', '170,220,255'], 'Lodowy Golem': ['boss-golem-lod', '90,230,255'], 'Mroźny Smok': ['boss-smok-lod', '140,200,255'],
@@ -956,7 +1082,7 @@ const BOSS_ART = { Herszt: ['boss-herszt', '255,70,60'], Kolos: ['boss-kolos', '
   'Kryształowy Pająk': ['boss-pajak', '190,120,255'], Bazyliszek: ['boss-bazyliszek', '255,190,70'], 'Kryształowy Tytan': ['boss-tytan', '120,230,255'],
   Harpia: ['boss-harpia', '230,190,120'], Gryf: ['boss-gryf', '255,220,120'], 'Burzowy Olbrzym': ['boss-olbrzym', '110,230,255'],
   'Mroczny Rycerz': ['boss-rycerz-mroku', '255,60,70'], 'Demon Otchłani': ['boss-demon', '240,80,220'], 'Cesarz Otchłani': ['boss-cesarz', '180,100,255'] };
-const ESIZE = { grunt: 3.1, runner: 3.6, brute: 2.9, swarm: 3.4, boss: 3.0, shard: 3.0 }; // sprite size / enemy radius (weapons, legs and capes stick out)
+const ESIZE = { grunt: 3.1, runner: 3.6, brute: 2.9, swarm: 3.4, boss: 3.0, shard: 3.0, shaman: 3.3, shield: 3.2, gargoyle: 4.3, slime: 2.5, blob: 2.5 }; // sprite size / enemy radius (weapons, legs and capes stick out)
 let artLeft = 0;
 const mapArt = (i) => { const M = MAPS[i]; return [M.art.ground, M.art.road, ...(M.art.rocks || []), M.art.pad, ...Object.values(M.bosses).map((b) => (BOSS_ART[b.name] || [])[0])].filter(Boolean); };
 function loadArt(keys) { // each file once; when the last one in flight lands, the board is repainted with it
@@ -983,7 +1109,7 @@ function tinted(im, col) { // flat-colour silhouette of a sprite, for hit flashe
 }
 function artLoaded() {
   if (V.W) V.bg = renderBg();
-  for (const [c, type, size, lvl] of ICONS) paintIcon(c, type, lvl, size);
+  for (const [c, type, size, lvl, spec] of ICONS) paintIcon(c, type, lvl, size, spec);
   ICONS.length = 0;
   hudKey = '';
 }
@@ -1001,7 +1127,7 @@ const wonTags = (md = mode) => store.get(md === 'adv' ? 'adv.won' : 'won', []).m
 const openIn = (md) => Math.min(MAPS.length - 1, Math.max(store.get(md === 'adv' ? 'adv.maps' : 'maps', 0) | 0, 0, ...wonTags(md).map((w) => MAPS.findIndex((m) => w.startsWith(m.id + ':')) + 1)));
 const mapsOpen = () => (mode === 'adv' ? Math.max(openIn('adv'), openIn('basic')) : openIn('basic'));
 let mapSel = Math.min(store.get('map', 0) | 0, mapsOpen());
-loadArt([...BASE_ART, ...mapArt(0), ...mapArt(mapSel)]);
+loadArt([...BASE_ART, ...(mode === 'adv' ? ADV_ART : []), ...mapArt(0), ...mapArt(mapSel)]);
 const newCards = new Set();
 let aim = null; // Advanced: the spell waiting for a target
 let buildType = null, selected = null, hover = null, pending = null, upHover = false, sellArm = false, sellTimer = 0, touchMode = false;
@@ -1074,6 +1200,8 @@ const sfx = (() => {
     ragesp() { if (ok('rag', 0.2)) { tone(196, 392, 0.4, 'sawtooth', 0.08); tone(294, 588, 0.4, 'square', 0.04, 0.05); noise(0.3, 0.1, 3500, 'bandpass', 900, 2); } },
     warn() { if (ok('wrn', 0.3)) { tone(330, 0, 0.12, 'square', 0.05); tone(330, 0, 0.12, 'square', 0.05, 0.18); } },
     skill() { if (ok('skl', 0.2)) { tone(220, 110, 0.5, 'sawtooth', 0.09); noise(0.35, 0.1, 900); } },
+    splat() { if (ok('spl', 0.09)) { noise(0.22, 0.12, 900, 'bandpass', 300, 1.5); tone(420, 160, 0.16, 'sine', 0.06); } },
+    flask() { if (ok('flk', 0.09)) tone(520, 760, 0.12, 'triangle', 0.04); },
     clang() { if (ok('clg', 0.07)) { tone(1250, 1180, 0.09, 'square', 0.03); tone(1870, 1820, 0.07, 'triangle', 0.03); } },
     mend() { if (ok('mnd', 0.3)) { tone(660, 990, 0.25, 'sine', 0.05); } },
     win() { if (ok('end', 1)) [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0, 0.26, 'triangle', 0.14, i * 0.13)); },
@@ -1148,6 +1276,11 @@ function roadLines(g, s) { for (const P of PATHS) P.pts.forEach((p, i) => (i ? g
 
 // ---------- sprites ----------
 function drawTowerVec(g, type, lvl, x, y, s, ang, recoil, time) {
+  if (type === 'alchemist' || type === 'banner') { // art still loading
+    g.fillStyle = '#5d564d'; rr(g, x - s * 0.45, y - s * 0.45, s * 0.9, s * 0.9, s * 0.12); g.fill();
+    g.fillStyle = type === 'banner' ? '#c4323c' : '#8fe04a'; if (type === 'banner') g.fillRect(x - s * 0.16, y - s * 0.26, s * 0.32, s * 0.5); else { circle(g, x, y, s * 0.22); g.fill(); }
+    return;
+  }
   const b = s * 0.38;
   g.fillStyle = 'rgba(0,0,0,.3)'; rr(g, x - b + s * 0.04, y - b + s * 0.06, b * 2, b * 2, s * 0.12); g.fill();
   g.fillStyle = '#4c4844'; rr(g, x - b, y - b, b * 2, b * 2, s * 0.12); g.fill();
@@ -1393,14 +1526,20 @@ function renderBgArt(g, s) {
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)');
   g.fillStyle = vg; g.fillRect(0, 0, W, H);
 }
-function drawTower(g, type, lvl, x, y, s, ang, recoil, time) {
-  const base = IMG['base-' + lvl], top = IMG[HEADS[type]];
-  if (!base || !top) return drawTowerVec(g, type, lvl, x, y, s, ang, recoil, time);
+function drawTower(g, type, lvl, x, y, s, ang, recoil, time, spec = null) {
+  const elite = lvl > MAX_LEVEL, base = IMG['base-' + Math.min(3, lvl)], top = (elite && IMG[`spec-${type}-${spec}`]) || IMG[HEADS[type]];
+  if (elite) { glow(g, x, y, s * 0.7, SPECS[type].of[spec].col, 0.3 + 0.08 * Math.sin(time * 3)); }
+  if (!base || !top) return drawTowerVec(g, type, Math.min(3, lvl), x, y, s, ang, recoil, time);
   const b = s * 0.47;
   g.imageSmoothingQuality = 'high';
   g.fillStyle = 'rgba(0,0,0,.32)'; rr(g, x - b + s * 0.05, y - b + s * 0.07, b * 2, b * 2, s * 0.1); g.fill();
   g.drawImage(base, x - b, y - b, b * 2, b * 2);
-  if (type === 'frost') {
+  if (elite) { g.strokeStyle = `rgba(${SPECS[type].of[spec].col},.95)`; g.lineWidth = Math.max(1.5, s * 0.045); rr(g, x - b + 1, y - b + 1, b * 2 - 2, b * 2 - 2, s * 0.12); g.stroke(); }
+  if (type === 'banner') {
+    const d = s * (elite ? 0.92 : 0.8 + 0.04 * lvl);
+    glow(g, x, y, s * 0.5, '255,170,90', 0.16 + 0.1 * Math.sin(time * 2.4));
+    g.save(); g.translate(x, y); if (V.rot && g === ctx) g.rotate(-Math.PI / 2); g.scale(1 + 0.02 * Math.sin(time * 3 + x), 1); g.drawImage(top, -d / 2, -d / 2, d, d); g.restore();
+  } else if (type === 'frost') {
     const pulse = 0.5 + 0.5 * Math.sin(time * 3 + x), d = s * (0.68 + 0.05 * lvl);
     glow(g, x, y, s * 0.55, '150,225,255', 0.28 + 0.2 * pulse);
     g.save(); g.translate(x, y); g.rotate(time * 0.35); g.drawImage(top, -d / 2, -d / 2, d, d); g.restore();
@@ -1427,6 +1566,7 @@ function drawTower(g, type, lvl, x, y, s, ang, recoil, time) {
     if (type === 'laser') glow(g, d * 0.43, 0, s * (0.08 + 0.16 * recoil), '255,80,110', 0.25 + 0.6 * recoil);
     g.restore();
   }
+  if (elite) return;
   for (let i = 0; i < lvl; i++) { g.fillStyle = TRIM[lvl - 1]; circle(g, x - (lvl - 1) * s * 0.07 + i * s * 0.14, y + b - s * 0.07, s * 0.04); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1; g.stroke(); }
 }
 // Advanced newcomers, drawn in code. Bodies are cached per size: gradients for forty slimes a frame would be slow on a phone
@@ -1500,6 +1640,7 @@ function recolour(key, rgb) {
   }
   return TINT[k];
 }
+const NEWCOMERS = new Set(['shield', 'shaman', 'gargoyle', 'slime', 'blob']);
 function drawNewcomer(g, e, s, time) {
   const r = e.r * s, x = e.x * s, y = e.y * s, a = Math.atan2(e.dy, e.dx), ph = time * 11 + e.id;
   e.va = e.va == null ? a : e.va + Math.atan2(Math.sin(a - e.va), Math.cos(a - e.va)) * 0.2;
@@ -1532,6 +1673,8 @@ function drawStatus(g, e, s, time) { // Advanced: what is going on with this ene
     g.fillStyle = `rgba(110,170,255,${0.14 + 0.16 * k})`; g.strokeStyle = `rgba(190,220,255,${0.5 + 0.5 * k})`; g.lineWidth = Math.max(1.5, s * 0.06);
     circle(g, x, y, r * 1.75); g.fill(); g.beginPath(); g.arc(x, y, r * 1.75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); g.stroke();
   }
+  if (e.psnT > 0) { const a = time * 3 + e.id; g.fillStyle = 'rgba(150,230,60,.28)'; circle(g, x, y, r * 1.2); g.fill(); g.fillStyle = 'rgba(190,255,90,.85)'; for (let i = 0; i < 3; i++) { const k = (a * 0.3 + i / 3) % 1; circle(g, x + Math.sin(i * 2.4 + e.id) * r * 0.8, y - k * r * 1.5, s * 0.035 * (1 - k * 0.6)); g.fill(); } }
+  if (e.britT > 0) { g.strokeStyle = 'rgba(225,170,255,.9)'; g.lineWidth = Math.max(1, s * 0.03); g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * 1.57 + e.id; g.moveTo(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5); g.lineTo(x + Math.cos(a + 0.35) * r * 1.0, y + Math.sin(a + 0.35) * r * 1.0); g.lineTo(x + Math.cos(a) * r * 1.35, y + Math.sin(a) * r * 1.35); } g.stroke(); }
   if (e.cast) { const k = 1 - e.cast.t; g.strokeStyle = `rgba(255,90,90,${0.5 + 0.5 * Math.sin(time * 20)})`; g.lineWidth = Math.max(2, s * 0.06); circle(g, x, y, r * (2.6 - 1.2 * k)); g.stroke(); }
   if (e.chargeT > 0) { g.strokeStyle = 'rgba(255,190,110,.8)'; g.lineWidth = Math.max(1.5, s * 0.05); for (const o of [-0.7, 0, 0.7]) { g.beginPath(); g.moveTo(x - e.dx * r * 1.2 - e.dy * r * o, y - e.dy * r * 1.2 + e.dx * r * o); g.lineTo(x - e.dx * r * 2.4 - e.dy * r * o, y - e.dy * r * 2.4 + e.dx * r * o); g.stroke(); } }
 }
@@ -1547,17 +1690,18 @@ function drawEnemy(g, e, s, time) {
   if (S.adv) drawStatus(g, e, s, time);
 }
 function drawBody(g, e, s, time) {
-  if (PAINT[e.type] || e.type === 'blob' || e.type === 'gargoyle' || LOOK[e.type]) return drawNewcomer(g, e, s, time);
-  const art = e.boss || e.look ? BOSS_ART[e.name] : null, key = art ? art[0] : 'enemy-' + e.type, im = IMG[key];
+  const art = e.boss || e.look ? BOSS_ART[e.name] : null, key = art ? art[0] : 'enemy-' + (e.type === 'blob' ? 'slime' : e.type), im = IMG[key];
+  if (NEWCOMERS.has(e.type) && (!im || (e.type === 'shield' && !(e.block > 0)))) return drawNewcomer(g, e, s, time); // a shield bearer without a shield is just a soldier in blue
   if (!im) return drawEnemyVec(g, e, s, time);
   const r = e.r * s, D = r * ESIZE[e.type], a = Math.atan2(e.dy, e.dx), x = e.x * s, y = e.y * s;
   e.va = e.va == null ? a : e.va + Math.atan2(Math.sin(a - e.va), Math.cos(a - e.va)) * 0.2;
   const ph = time * (e.boss ? 4 : e.type === 'runner' ? 17 : 11) + e.id, sway = Math.sin(ph) * (e.boss ? 0.05 : 0.1);
-  const wing = e.type === 'swarm' ? 1 + 0.09 * Math.sin(time * 46 + e.id) : 1 + 0.025 * Math.cos(ph * 2);
+  const still = e.stunT > 0, lift = e.air ? s * 0.2 : 0;
+  const wing = still ? 1 : e.type === 'swarm' ? 1 + 0.09 * Math.sin(time * 46 + e.id) : e.air ? 0.8 + 0.2 * Math.sin(time * 9 + e.id) : e.type === 'slime' || e.type === 'blob' ? 1 + 0.09 * Math.sin(time * 7 + e.id) : 1 + 0.025 * Math.cos(ph * 2);
   if (art) glow(g, x, y, r * 1.9, art[1], 0.22 + 0.08 * Math.sin(time * 3));
   if (MAP.regen && e.hp < e.maxHp) glow(g, x, y, r * 1.6, '120,255,150', 0.2 + 0.12 * Math.sin(time * 7 + e.id));
-  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + s * 0.04, y + s * 0.06, r * 1.05, r * 0.9, 0, 0, 7); g.fill();
-  g.save(); g.translate(x, y); g.rotate(e.va + sway); g.scale(1, wing);
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + s * 0.04 + lift, y + s * 0.06 + lift, r * 1.05, r * 0.9, 0, 0, 7); g.fill();
+  g.save(); g.translate(x, y); g.rotate(e.va + (still ? 0 : sway)); g.scale(1, wing);
   g.drawImage(im, -D / 2, -D / 2, D, D);
   const T = TINT[key];
   if (T && e.slow > 0) { g.globalAlpha = 0.38; g.drawImage(T.ice, -D / 2, -D / 2, D, D); }
@@ -1626,7 +1770,7 @@ function draw(time) {
   if (hovT && hovT !== selected) rangeRing(ctx, hovT.x, hovT.y, stats(hovT).range, s, 'rgba(255,255,255,.4)', 'rgba(255,255,255,.04)', true);
   if (selected) {
     rangeRing(ctx, selected.x, selected.y, stats(selected).range, s, 'rgba(255,255,255,.75)', 'rgba(255,255,255,.07)', false);
-    if (upHover && upCost(selected) != null) rangeRing(ctx, selected.x, selected.y, LV[selected.type][selected.level].range, s, 'rgba(255,209,102,.9)', null, true);
+    if (upHover && selected.level < MAX_LEVEL) rangeRing(ctx, selected.x, selected.y, LV[selected.type][selected.level].range, s, 'rgba(255,209,102,.9)', null, true);
     ctx.strokeStyle = 'rgba(255,209,102,.9)'; ctx.lineWidth = Math.max(1.5, s * 0.04);
     rr(ctx, selected.c * s + 2, selected.r * s + 2, s - 4, s - 4, s * 0.15); ctx.stroke();
   }
@@ -1657,7 +1801,7 @@ function draw(time) {
   drawCastle(ctx, s, time);
   for (const t of S.towers) {
     t.va = t.va == null ? t.angle : t.va + Math.atan2(Math.sin(t.angle - t.va), Math.cos(t.angle - t.va)) * 0.35;
-    drawTower(ctx, t.type, t.level, t.x * s, t.y * s, s, t.va, t.type === 'laser' ? t.heat : t.recoil, time);
+    drawTower(ctx, t.type, t.level, t.x * s, t.y * s, s, t.va, t.type === 'laser' ? t.heat : t.recoil, time, t.spec);
     if (t.rage > 0) { glow(ctx, t.x * s, t.y * s, s * 0.75, '255,180,70', 0.35 + 0.15 * Math.sin(time * 14)); ctx.strokeStyle = 'rgba(255,205,110,.9)'; ctx.lineWidth = Math.max(1.5, s * 0.05); rr(ctx, t.c * s + 2, t.r * s + 2, s - 4, s - 4, s * 0.15); ctx.stroke(); }
     if (t.stun > 0) {
       ctx.fillStyle = 'rgba(20,18,34,.55)'; rr(ctx, t.c * s + 2, t.r * s + 2, s - 4, s - 4, s * 0.12); ctx.fill();
@@ -1687,10 +1831,9 @@ function draw(time) {
     const x = (((i * 0.37 + time * 0.01 * (1 + (i % 3))) % 1.4) - 0.2) * COLS, y = ((i * 0.53 + 0.1) % 1) * ROWS;
     glow(ctx, x * s, y * s, s * (2 + (i % 3) * 0.8), '214,226,218', 0.17);
   }
-  for (const t of S.towers) { // laser beams
-    const e = t.tgt;
+  for (const t of S.towers) for (const e of t.tgt2 ? [t.tgt, t.tgt2] : [t.tgt]) { // laser beams
     if (t.type !== 'laser' || !e || e.dead) continue;
-    const hh = t.heat, a = t.angle, mz = IMG['head-laser'] ? 0.4 : 0.32, x0 = (t.x + Math.cos(a) * mz) * s, y0 = (t.y + Math.sin(a) * mz) * s, x1 = e.x * s, y1 = e.y * s;
+    const hh = t.heat, a = e === t.tgt ? t.angle : Math.atan2(e.y - t.y, e.x - t.x), mz = IMG['head-laser'] ? 0.4 : 0.32, x0 = (t.x + Math.cos(a) * mz) * s, y0 = (t.y + Math.sin(a) * mz) * s, x1 = e.x * s, y1 = e.y * s;
     ctx.lineCap = 'round';
     ctx.strokeStyle = `rgba(255,${Math.round(50 + 110 * hh)},${Math.round(80 + 60 * hh)},${0.28 + 0.22 * hh})`;
     ctx.lineWidth = s * (0.08 + 0.13 * hh) * (0.85 + 0.15 * Math.sin(time * 45));
@@ -1709,6 +1852,11 @@ function draw(time) {
       ctx.strokeStyle = '#2d1e10'; ctx.lineWidth = Math.max(1, s * 0.03);
       ctx.beginPath(); ctx.moveTo((p.x - ca * 0.24) * s, (p.y - sa * 0.24) * s); ctx.lineTo(p.x * s, p.y * s); ctx.stroke();
       ctx.fillStyle = p.ice ? '#bfeaff' : '#e9edf2'; circle(ctx, p.x * s, p.y * s, s * (p.ice ? 0.035 : 0.025)); ctx.fill();
+    } else if (p.kind === 'flask') {
+      const k = Math.min(1, p.age / p.T), up = Math.sin(Math.PI * k), acid = p.st.acid;
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; circle(ctx, p.x * s, p.y * s, s * 0.06); ctx.fill();
+      ctx.fillStyle = acid ? '#ffe94a' : '#9df24a'; circle(ctx, p.x * s, (p.y - up * 0.25) * s, s * (0.08 + 0.05 * up)); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1; ctx.stroke();
     } else if (p.kind === 'rocket') {
       if (p.delay > 0) continue;
       ctx.save(); ctx.translate(p.x * s, p.y * s); ctx.rotate(p.ang);
@@ -1774,7 +1922,7 @@ function draw(time) {
 }
 
 let comboTiles = 0;
-const partnersOf = (type) => [...new Set(COMBOS.filter((k) => k.a === type || k.b === type).map((k) => TOWERS[k.a === type ? k.b : k.a].name))];
+const partnersOf = (type) => [...new Set(comboList().filter((k) => k.a === type || k.b === type).map((k) => TOWERS[k.a === type ? k.b : k.a].name))];
 function drawLink(x0, y0, x1, y1, col, time, alpha) {
   const s = V.T;
   ctx.setLineDash([s * 0.09, s * 0.07]); ctx.lineDashOffset = -time * s * 0.5;
@@ -1821,6 +1969,7 @@ function handleEvents() {
     switch (ev.type) {
       case 'fire':
         if (ev.t.type === 'archer') sfx.arrow();
+        else if (ev.t.type === 'alchemist') sfx.flask();
         else if (ev.t.type === 'cannon') { sfx.cannon(); const a = ev.t.angle; burst(ev.t.x + Math.cos(a) * 0.4, ev.t.y + Math.sin(a) * 0.4, 5, ['rgba(220,220,220,.8)', 'rgba(255,190,90,.9)'], 1.2, 0.07, 0.4); }
         break;
       case 'hit': sfx.hit(); burst(ev.x, ev.y, 2, ev.ice ? ['#d8f4ff', '#8fd8ff'] : ['#fff3c4', '#ffd166'], 2.5, 0.03, 0.2); break;
@@ -1879,6 +2028,7 @@ function handleEvents() {
         if (ev.wave < WAVES.length) toast(`Fala ${ev.wave} odparta · premia +${ev.bonus} 🪙`);
         break;
       // Advanced
+      case 'splat': sfx.splat(); FX.rings.push({ x: ev.x, y: ev.y, r0: 0.1, r1: ev.r, t: 0, life: 0.6, col: '160,235,70', fill: 0.32 }); burst(ev.x, ev.y, 8, ['#a8f04e', '#e4ff9a', '#5c8f22'], 1.8, 0.06, 0.6); break;
       case 'spell':
         if (ev.k === 'meteor') sfx.meteor();
         else if (ev.k === 'frost') { sfx.freeze(); FX.white = 1; for (const e of S.enemies) if (!e.dead) burst(e.x, e.y, 4, ['#ffffff', '#bfeaff'], 1.4, 0.05, 0.7); }
@@ -1928,7 +2078,7 @@ function summary(w) {
   return out;
 }
 function statRows(t) {
-  const L = LV[t.type], a = L[t.level - 1], n = t.level < MAX_LEVEL ? L[t.level] : null;
+  const L = LV[t.type], a = stats(t), n = t.level < MAX_LEVEL ? L[t.level] : null;
   const row = (label, v, nv) => h('div', null, h('span', null, label), h('b', null, v, nv != null && nv !== v ? h('i', null, ` → ${nv}`) : null));
   const rate = (l) => `${fmt(1 / l.rate, l.rate > 1 ? 2 : 1)}/s`;
   const defs = {
@@ -1937,17 +2087,22 @@ function statRows(t) {
     rate: [{ frost: 'Impulsy', rocket: 'Salwy', tesla: 'Wyładowania' }[t.type] || 'Strzały', rate],
     range: ['Zasięg', (l) => fmt(l.range)],
     splash: ['Obszar', (l) => fmt(l.splash, 2)],
+    dot: ['Trucizna/s', (l) => fmt(l.dot, 0)],
+    aura: ['Tempo sąsiadów', (l) => `+${Math.round(l.aura * 100)}%`],
+    loot: ['Złoto z zabić', (l) => `+${Math.round(l.loot * 100)}%`],
     slow: ['Spowolnienie', (l) => `${Math.round(l.slow * 100)}%`],
     chain: ['Przeskoki', (l) => String(l.chain)],
     missiles: ['Rakiet w salwie', (l) => String(l.missiles)],
   };
-  const rows = Object.entries(defs).filter(([k]) => a[k] != null).map(([k, [label, f]]) => row(label, f(a), n && f(n)));
-  rows.push(row('Pokonani', t.kills, null));
+  const rows = Object.entries(defs).filter(([k]) => a[k] != null && !(k === 'range' && t.type === 'banner')).map(([k, [label, f]]) => row(label, f(a), n && f(n)));
+  if (t.type !== 'banner') rows.push(row('Pokonani', t.kills, null));
   return rows;
 }
 function comboRows(t) {
   if (t.combos.length) return t.combos.map((k) => h('div', null, h('i', { style: `background:rgb(${k.col})` }), h('b', null, k.name), ` — ${k.desc}`));
-  const partners = [...new Set(COMBOS.filter((k) => k.a === t.type || k.b === t.type).map((k) => TOWERS[k.a === t.type ? k.b : k.a].name))];
+  if (t.level > MAX_LEVEL) return [h('div', null, h('b', null, SPECS[t.type].of[t.spec].name), ` — ${SPECS[t.type].of[t.spec].desc}`)];
+  if (t.type === 'banner') return [h('div', null, '🚩 Przyspiesza 8 pól dookoła (dwa sztandary się nie sumują)')];
+  const partners = partnersOf(t.type);
   return [h('div', null, '🔗 Kombinacje: postaw obok — ', h('b', null, partners.join(', ')))];
 }
 const spellEl = {};
@@ -1971,7 +2126,7 @@ function updateHud() {
   $('bossbar').classList.toggle('show', !!boss);
   if (boss) { $('bname').textContent = `👑 ${boss.name}${boss.sk ? ' ' + boss.sk.map((k) => SKILLS[k].icon).join('') : ''}`; $('bhp').textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`; $('bfill').style.width = `${(boss.hp / boss.maxHp) * 100}%`; }
   updateSpells();
-  const key = [aim, S.adv, S.gold, S.lives, S.wave, S.waveActive, S.over, buildType, selected && selected.id, selected && selected.level, selected && selected.kills, speed, muted,
+  const key = [aim, S.adv, artLeft, selected && selected.mode, selected && selected.combos.length, S.gold, S.lives, S.wave, S.waveActive, S.over, buildType, selected && selected.id, selected && selected.level, selected && selected.kills, speed, muted,
     S.enemies.length + S.queue.length, sellArm, touchMode, S.unlocked.size, S.links.length, newCards.size, ghostHint, comboTiles > 0, S.diff].join('|');
   if (key === hudKey) return;
   hudKey = key;
@@ -1990,7 +2145,7 @@ function updateHud() {
   $('next').replaceChildren(...(S.waveActive ? ['Pozostało wrogów: ', h('b', null, S.enemies.length + S.queue.length)]
     : S.wave < WAVES.length ? ['Następna: ', ...summary(S.wave + 1)] : []));
   const how = touchMode ? 'Stuknij pole: podgląd zasięgu · stuknij jeszcze raz: postaw' : 'Kliknij pole przy drodze · PPM lub Esc: anuluj';
-  $('hint').textContent = aim ? `${SPELLS[aim].icon} ${SPELLS[aim].name}: ${touchMode ? 'stuknij' : 'kliknij'} miejsce na planszy` : buildType
+  $('hint').textContent = aim ? `${SPELLS[aim].icon} ${SPELLS[aim].name}: ${touchMode ? 'stuknij' : 'kliknij'} miejsce na planszy` : buildType && S.adv && innerWidth <= 560 && !ghostHint ? `${TOWERS[buildType].name} · ${TOWERS[buildType].role} · ${buildType === 'banner' ? 'postaw między wieżami' : `🔗 ${partnersOf(buildType).join(', ')}`}` : buildType
     ? ghostHint || (S.towers.length < 2 ? how : `🔗 Łączy się z: ${partnersOf(buildType).join(' · ')}${comboTiles ? ' — kolorowe pola dają kombinację' : ''}`)
     : selected || S.towers.length ? '' : 'Wybierz wieżę i postaw ją obok drogi';
   if (buildType && comboTiles && !tipShown) { tipShown = true; toast('💡 Kolorowe pola = kombinacja z sąsiednią wieżą'); }
@@ -2001,18 +2156,33 @@ function updateHud() {
     el.classList.toggle('lock', lock);
     el.classList.toggle('new', newCards.has(k));
     el.classList.toggle('poor', !lock && S.gold < TOWERS[k].cost);
-    el.querySelector('.cc').textContent = lock ? `🔒 fala ${TOWERS[k].unlock + 1}` : `🪙 ${TOWERS[k].cost}`;
+    el.querySelector('.cc').textContent = lock ? (S.adv && innerWidth <= 560 ? `🔒 f. ${TOWERS[k].unlock + 1}` : `🔒 fala ${TOWERS[k].unlock + 1}`) : `🪙 ${TOWERS[k].cost}`;
   }
   $('dock').classList.toggle('sel', !!selected);
   $('panel').classList.toggle('show', !!selected);
   if (selected) {
     const t = selected, D = TOWERS[t.type], up = upCost(t);
     $('pname').textContent = D.name;
-    $('plvl').textContent = `poziom ${t.level}/${MAX_LEVEL} · ${D.role}`;
-    paintIcon($('pico'), t.type, t.level, 40);
+    $('plvl').textContent = t.level > MAX_LEVEL ? `⭐ ${SPECS[t.type].of[t.spec].name}` : S.adv && innerWidth <= 560 ? `poziom ${t.level}/4` : `poziom ${t.level}/${maxLevel()} · ${D.role}`;
+    paintIcon($('pico'), t.type, t.level, 40, t.spec);
+    const pm = $('pmode'), aims = S.adv && t.type !== 'frost' && t.type !== 'banner', mk = t.mode || (t.type === 'laser' ? 'strong' : 'first');
+    pm.classList.toggle('show', aims);
+    if (aims) pm.textContent = `🎯 ${MODES[mk][0]}`;
+    const choose = S.adv && t.level === MAX_LEVEL, ps4 = $('pspec');
+    ps4.classList.toggle('show', choose);
+    const want = choose ? `${t.type}${S.gold >= up}${artLeft}` : '';
+    if (choose && ps4.dataset.k !== want) ps4.replaceChildren(...SPECS[t.type].of.map((sp, i) => {
+      const c = h('canvas'); paintIcon(c, t.type, 4, 34, i);
+      const b = h('button', null, c, h('b', null, sp.name, ' ', h('i', null, `${up} 🪙`)), h('small', null, sp.desc));
+      b.disabled = S.gold < up;
+      b.onclick = () => doUpgrade(i);
+      return b;
+    }));
+    ps4.dataset.k = want;
     $('pstats').replaceChildren(...statRows(t));
     $('pcombo').replaceChildren(...comboRows(t));
     const pu = $('pup');
+    pu.style.display = S.adv && t.level === MAX_LEVEL ? 'none' : ''; // level 4 is chosen with the two buttons above
     pu.disabled = up == null || S.gold < up;
     pu.textContent = up == null ? 'Maks. poziom' : `⬆ Ulepsz · ${up} 🪙`;
     const ps = $('psell');
@@ -2020,12 +2190,12 @@ function updateHud() {
     ps.textContent = sellArm ? `Na pewno? +${sellValue(t)}` : `Sprzedaj +${sellValue(t)} 🪙`;
   }
 }
-function paintIcon(c, type, lvl, size) {
+function paintIcon(c, type, lvl, size, spec = null) {
   const d = Math.min(3, window.devicePixelRatio || 1);
   c.width = size * d; c.height = size * d;
   const g = c.getContext('2d');
   g.setTransform(d, 0, 0, d, 0, 0);
-  drawTower(g, type, lvl, size / 2, size / 2, size * 0.98, -Math.PI / 4, 0, 0.6);
+  drawTower(g, type, lvl, size / 2, size / 2, size * 0.98, -Math.PI / 4, 0, 0.6, spec);
 }
 
 // ---------- actions ----------
@@ -2064,14 +2234,22 @@ function tap(tile, kind, pos) {
   }
   select(tw && tw !== selected ? tw : null);
 }
-function doUpgrade() {
+function cycleMode() {
+  const t = selected;
+  if (!t || !S.adv || t.type === 'frost' || t.type === 'banner') return;
+  const cur = t.mode || (t.type === 'laser' ? 'strong' : 'first');
+  t.mode = MODE_KEYS[(MODE_KEYS.indexOf(cur) + 1) % 3]; t.tgt = null; t.tgt2 = null;
+  toast(`🎯 ${MODES[t.mode][0]}: ${MODES[t.mode][1]}`); hudKey = '';
+}
+function doUpgrade(spec) {
   if (!selected) return;
-  const r = upgrade(S, selected);
+  const r = upgrade(S, selected, spec);
+  if (r === 'spec') { toast('Wybierz jedną z dwóch specjalizacji'); return; }
   if (r === 'gold') { sfx.err(); toast('Za mało złota na ulepszenie'); return; }
   if (r === 'max') return;
   sfx.upgrade();
   burst(selected.x, selected.y, 16, ['#ffd166', '#fff3c4', '#ffb36b'], 2.4, 0.05, 0.6);
-  FX.texts.push({ x: selected.x, y: selected.y, text: `Poziom ${selected.level}`, col: '#ffd166', t: 0, life: 1, size: 13 });
+  FX.texts.push({ x: selected.x, y: selected.y, text: selected.spec != null ? `⭐ ${SPECS[selected.type].of[selected.spec].name}` : `Poziom ${selected.level}`, col: '#ffd166', t: 0, life: 1, size: 13 });
 }
 function doSell() {
   if (!selected) return;
@@ -2122,7 +2300,7 @@ const ovMap = () => (ovKind === 'intro' || !playing ? mapSel : S.map);
 function modePicker() {
   const mk = (k, label) => {
     const b = h('button', { class: mode === k ? 'on' : '', data: { m: k } }, label);
-    b.onclick = () => { if (mode === k) return; mode = k; store.set('mode', k); mapSel = Math.min(mapSel, mapsOpen()); showIntro(); };
+    b.onclick = () => { if (mode === k) return; mode = k; store.set('mode', k); if (k === 'adv') loadArt(ADV_ART); mapSel = Math.min(mapSel, mapsOpen()); showIntro(); };
     return b;
   };
   return h('div', { class: 'mode' }, mk('basic', 'Basic'), mk('adv', '✨ Advanced'));
@@ -2159,6 +2337,7 @@ function showIntro() {
 
 // ---------- guide: rules, towers and combos in one place, reachable from the menu and mid-game ----------
 let guideTab = 'rules', guideBack = null;
+const guideCombos = () => COMBOS.filter((k) => !k.adv || (playing ? S.adv : mode === 'adv'));
 function guideBody(tab) {
   if (tab === 'rules') return [
     h('ul', null,
@@ -2169,18 +2348,21 @@ function guideBody(tab) {
       h('li', null, `Obroń mapę przez 12 fal, a odblokujesz następną. Map jest ${MAPS.length}: każda ma inny układ drogi i nowych bossów, a od trzeciej — własną zasadę (lód, mgła, platformy na lawie, kilka wejść…).`),
       h('li', null, 'Przycisk 1×/2×/4× przyspiesza grę, gdy wiesz, co się dzieje.')),
     h('p', { class: 'keys' }, 'Skróty: 1–6 — wieże · Spacja — fala · F — tempo · U / S — ulepsz / sprzedaj · K — kombinacje · H — poradnik · Esc — anuluj')];
+  if (tab === 'towers' && (playing ? S.adv : mode === 'adv')) return [h('p', { class: 'sub' }, 'Na poziomie 4 wybierasz jedną z dwóch specjalizacji. 🎯 w panelu wieży zmienia cel.'),
+    h('div', { class: 'legend sp' }, ADV_KEYS.map((k) => h('div', null, iconCanvas(k, 34), h('b', null, `${TOWERS[k].name} · ${TOWERS[k].cost} 🪙 · ${TOWERS[k].role}`),
+      h('small', null, ...SPECS[k].of.flatMap((sp, i) => [i ? ' · ' : '', h('b', null, sp.name), `: ${sp.desc}`])))))];
   if (tab === 'towers') return [h('div', { class: 'legend' }, TOWER_KEYS.map((k) => h('div', null, iconCanvas(k, 42), h('b', null, `${TOWERS[k].name} · ${TOWERS[k].cost} 🪙`), TOWERS[k].role,
     TOWERS[k].unlock ? h('small', null, `mapa 1: od fali ${TOWERS[k].unlock + 1}`) : null)))];
   if (tab === 'adv') {
     const row = (icon, name, text) => h('div', null, icon, h('span', null, h('b', null, name), text)), em = (t) => h('em', null, t);
     return [h('div', { class: 'al' },
-      h('h3', null, 'Czary · tylko w trakcie fali'), SPELL_KEYS.map((k) => row(em(SPELLS[k].icon), `${SPELLS[k].name} · co ${SPELLS[k].cd} s`, SPELLS[k].desc)),
+      h('h3', null, 'Czary · tylko w trakcie fali'), SPELL_KEYS.map((k) => row(h('img', { src: `assets/spell-${k}.webp`, alt: '' }), `${SPELLS[k].name} · co ${SPELLS[k].cd} s`, SPELLS[k].desc)),
       h('h3', null, 'Nowi wrogowie'), ['shield', 'gargoyle', 'slime', 'shaman'].map((k) => row(foeCanvas(k, 30), ENEMIES[k].name, ENEMIES[k].desc)),
       h('h3', null, 'Moce bossów · sekundę wcześniej ostrzegają'), Object.values(SKILLS).map((K) => row(em(K.icon), K.name, K.tip)))];
   }
   const found = playing ? S.found : new Set();
   return [h('p', { class: 'sub' }, 'Postaw dwie wieże obok siebie (po skosie też), a wzmocnią się nawzajem.'),
-    h('div', { class: 'cl' }, COMBOS.map((k) => h('div', { class: found.has(k.id) ? 'got' : '' }, iconCanvas(k.a, 26), iconCanvas(k.b, 26),
+    h('div', { class: 'cl' }, guideCombos().map((k) => h('div', { class: found.has(k.id) ? 'got' : '' }, iconCanvas(k.a, 26), iconCanvas(k.b, 26),
       h('span', null, h('b', null, `${found.has(k.id) ? '✓ ' : ''}${k.name}`), k.desc))))];
 }
 function showGuide(tab, back) {
@@ -2189,7 +2371,7 @@ function showGuide(tab, back) {
   const found = playing ? S.found.size : 0;
   const adv = playing ? S.adv : mode === 'adv';
   if (guideTab === 'adv' && !adv) guideTab = 'rules';
-  const tabs = [['rules', '📖 Zasady'], ['towers', '🗼 Wieże'], ['combos', `🔗 ${found}/${COMBOS.length}`], ...(adv ? [['adv', '✨ Moce']] : [])].map(([k, label]) => {
+  const tabs = [['rules', '📖 Zasady'], ['towers', '🗼 Wieże'], ['combos', `🔗 ${found}/${guideCombos().length}`], ...(adv ? [['adv', '✨ Moce']] : [])].map(([k, label]) => {
     const b = h('button', { class: k === guideTab ? 'on' : '' }, label);
     b.onclick = () => showGuide(k, guideBack);
     return b;
@@ -2216,7 +2398,7 @@ function showEnd(win) {
     h('p', { class: 'sub' }, win ? `${M.icon} ${M.name} · ${D.icon} ${D.name} — wszystkie ${WAVES.length} fal odparte.` : `${M.icon} ${M.name} · ${D.icon} ${D.name} · upadła na fali ${S.wave} z ${WAVES.length}.`),
     h('div', { class: 'res' }, h('div', null, h('b', null, S.lives), plural(S.lives, 'życie', 'życia', 'żyć')), h('div', null, h('b', null, S.kills), 'pokonanych'),
       h('div', null, h('b', null, S.towers.length), plural(S.towers.length, 'wieża', 'wieże', 'wież'))),
-    h('p', { class: 'sub' }, `Odkryte kombinacje: ${S.found.size}/${COMBOS.length}`)];
+    h('p', { class: 'sub' }, `Odkryte kombinacje: ${S.found.size}/${comboList().length}`)];
   if (next) {
     const go = h('button', { class: 'btn primary big', id: 'again' }, 'Następna mapa ›');
     go.onclick = () => { mapSel = S.map + 1; store.set('map', mapSel); restart(); };
@@ -2236,6 +2418,7 @@ function showEnd(win) {
 function restart() {
   loadArt(mapArt(mapSel));
   S = newGame(diff, mapSel, { adv: mode === 'adv' });
+  renderCards();
   resize();
   buildType = null; selected = null; pending = null; sellArm = false; aim = null;
   FX.scars.length = 0; FX.told.clear(); FX.white = 0;
@@ -2263,14 +2446,20 @@ cv.addEventListener('pointerdown', (e) => {
 });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
-$('cards').replaceChildren(...TOWER_KEYS.map((k, i) => {
+let cardsFor = null;
+function renderCards() {
+  if (cardsFor === S.adv) return;
+  cardsFor = S.adv; $('cards').classList.toggle('eight', S.adv); hudKey = '';
+  $('cards').replaceChildren(...towerKeys().map((k, i) => {
   const el = h('button', { class: 'card', data: { t: k } }, iconCanvas(k, 34), h('span', { class: 'cn' }, TOWERS[k].name),
     h('span', { class: 'cc' }, `🪙 ${TOWERS[k].cost}`), h('span', { class: 'cr' }, TOWERS[k].role), h('span', { class: 'key' }, i + 1), h('span', { class: 'nb' }, 'NOWA'));
   el.onclick = () => { sfx.init(); pickCard(k); el.blur(); };
   return el;
-}));
+  }));
+}
+renderCards();
 $('spells').replaceChildren(...SPELL_KEYS.map((k) => {
-  const P = SPELLS[k], bar = h('i'), txt = h('u', null, P.name), b = h('button', { class: 'spell', data: { s: k }, title: `${P.name} (${P.key}): ${P.desc}` }, bar, h('em', null, P.icon), txt);
+  const P = SPELLS[k], bar = h('i'), txt = h('u', null, P.name), b = h('button', { class: 'spell', data: { s: k }, title: `${P.name} (${P.key}): ${P.desc}` }, bar, h('img', { src: `assets/spell-${k}.webp`, alt: P.icon, loading: 'lazy' }), txt);
   b.onclick = () => { sfx.init(); useSpell(k); b.blur(); };
   spellEl[k] = { b, bar, txt, was: false };
   return b;
@@ -2279,6 +2468,7 @@ $('startw').onclick = (e) => { onStart(); e.currentTarget.blur(); };
 $('speed').onclick = (e) => { toggleSpeed(); e.currentTarget.blur(); };
 $('snd').onclick = (e) => { sfx.init(); toggleMute(); e.currentTarget.blur(); };
 $('cmbb').onclick = (e) => { showGuide(); e.currentTarget.blur(); };
+$('pmode').onclick = (e) => { cycleMode(); e.currentTarget.blur(); };
 $('pup').onclick = (e) => { doUpgrade(); e.currentTarget.blur(); };
 $('pup').onmouseenter = () => { upHover = true; };
 $('pup').onmouseleave = () => { upHover = false; };
@@ -2294,7 +2484,7 @@ addEventListener('keydown', (e) => {
     if ((k === 'enter' || k === ' ') && b) { e.preventDefault(); b.click(); }
     return;
   }
-  if (k >= '1' && k <= '6') pickCard(TOWER_KEYS[+k - 1]);
+  if (k >= '1' && k <= String(towerKeys().length)) pickCard(towerKeys()[+k - 1]);
   else if (k === 'k') showGuide('combos');
   else if (k === 'h') showGuide('rules');
   else if (k === 'escape') { aim = null; setBuild(null); select(null); }
@@ -2304,6 +2494,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'm') toggleMute();
   else if (k === 'u') doUpgrade();
   else if (k === 's') doSell();
+  else if (k === 't') cycleMode();
 });
 
 // ---------- loop ----------
@@ -2334,7 +2525,7 @@ requestAnimationFrame(frame);
 window.td = {
   get S() { return S; }, V, FX, TOWERS, WAVES, PATH, COMBOS,
   step(n = 60) { for (let i = 0; i < n; i++) { step(S, DT); handleEvents(); updateFx(DT); } },
-  build: (type, c, r) => build(S, type, c, r), upgrade: (t) => upgrade(S, t), sell: (t) => sell(S, t), wave: () => startWave(S),
+  build: (type, c, r) => build(S, type, c, r), upgrade: (t, i) => upgrade(S, t, i), sell: (t) => sell(S, t), wave: () => startWave(S),
   play() { const b = $('play'); if (b) b.click(); }, restart, setDiff(k) { diff = k; }, cast: (k, x, y) => castSpell(S, k, x, y), spawn: (t, pi) => spawn(S, t, pi), setMap(i) { mapSel = i; }, MAPS, get PATHS() { return PATHS; },
   win() { S.over = 'win'; S.ev.push({ type: 'win' }); },
 };
