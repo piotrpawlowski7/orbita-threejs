@@ -4,15 +4,15 @@ export const ADV_PLAN = ['archer', 'archer', 'cannon', 'frost', 'alchemist', 'te
 export function makeBot(G) {
   let seed = 1;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), cache = {};
-  function spotsFor(map, adv) {
-    const id = map + (adv ? 'a' : 'b');
+  function spotsFor(map, adv, wave = 1, only = null) {
+    const open = G.openGates ? G.openGates(wave) : 99, id = map + (adv ? 'a' : 'b') + open + '/' + only; // only roads that are in use
     if (cache[id]) return cache[id];
-    const { COLS, ROWS, PATHS } = G.G_(), samples = [], spots = {};
-    for (const P of PATHS) for (let d = 0.6; d < P.len; d += 0.1) samples.push(G.pathPos(d, P));
+    const { COLS, ROWS, PATHS } = G.G_(), samples = [], spots = {}, wet = (c, r) => (G.G_().MAP.flood || []).some(([a, b]) => a === c && b === r); // a flooded tile sits out every third wave
+    for (const P of only == null ? PATHS.slice(0, open) : [PATHS[only]]) for (let d = 0.6; d < P.len; d += 0.1) samples.push(G.pathPos(d, P));
     for (const type of Object.keys(G.TOWERS)) {
       const R = Math.max(1.5, G.stats({ type, level: 1 }).range), list = [];
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!G.isPath(c, r) && !G.isRock(c, r) && G.isPad(c, r))
-        list.push({ c, r, cov: samples.filter((p) => (p.x - c - 0.5) ** 2 + (p.y - r - 0.5) ** 2 <= R * R).length });
+        list.push({ c, r, cov: samples.filter((p) => (p.x - c - 0.5) ** 2 + (p.y - r - 0.5) ** 2 <= R * R).length * (wet(c, r) ? 0.6 : 1) });
       spots[type] = list.sort((a, b) => b.cov - a.cov);
     }
     return (cache[id] = spots);
@@ -24,7 +24,14 @@ export function makeBot(G) {
     if (o.random) free = free.slice(0, o.random);
     return o.random ? free[Math.floor(rnd() * free.length)] : free[0];
   }
-  function spend(S, o, spots) {
+  function spend(S, o) {
+    const w = S.waveActive ? S.wave : S.wave + 1;
+    let weak = null;
+    if (G.G_().MAP.gates && G.openGates(w) > 1) { // shore up the road with the least cover
+      const roads = G.G_().PATHS.slice(0, G.openGates(w)), cover = roads.map((P) => { let n = 0; for (let d = 1; d < P.len; d += 0.5) { const p = G.pathPos(d, P); n += S.towers.filter((t) => Math.hypot(t.x - p.x, t.y - p.y) < 2.4).length; } return n; });
+      weak = cover.indexOf(Math.min(...cover));
+    }
+    const spots = spotsFor(S.map, S.adv, w, weak);
     const plan = o.plan || (S.adv ? ADV_PLAN : PLAN), maxL = G.maxLevel ? G.maxLevel() : 3;
     for (let guard = 0; guard < 60; guard++) {
       const n = S.towers.length, want = n < Math.min(o.cap || 99, 2 + Math.ceil(S.wave * (o.density || (S.adv ? 0.75 : 1))));
@@ -69,12 +76,12 @@ export function makeBot(G) {
     const spots = spotsFor(map, S.adv), last = o.waves || G.G_().WAVES.length;
     let acc = 0;
     while (S.wave < last && !S.over) {
-      spend(S, o, spots);
+      spend(S, o);
       if (!G.startWave(S)) break;
       let guard = 0;
       while (S.waveActive && !S.over && guard++ < 60 * 400) {
         G.step(S, 1 / 60); S.ev.length = 0;
-        if ((acc += 1 / 60) > 1) { acc = 0; spend(S, o, spots); if (S.adv && o.spells) magic(S); }
+        if ((acc += 1 / 60) > 1) { acc = 0; spend(S, o); if (S.adv && o.spells) magic(S); }
       }
       if (guard >= 60 * 400) throw new Error(`wave never ended: map ${map + 1} wave ${S.wave}`);
     }

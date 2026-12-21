@@ -27,5 +27,7 @@ obrócone (lufy i wrogowie patrzą w +x, tak jak liczy to gra) i skonwertowane d
 | `alchemist.webp`, `banner.webp` | tryb Advanced: nowe wieże Alchemik i Sztandar |
 | `spec-<wieża>-0/1.webp` | tryb Advanced: dwie specjalizacje poziomu 4 dla każdej z 8 wież |
 | `spell-meteor/frost/rage.webp` | tryb Advanced: ikony czarów Meteor, Zamieć, Szał |
+| `ground/road/rock/key-11..13`, `pad-12.webp` | tryb Advanced, mapy 11–13: Zatopione Ruiny, Podniebne Wyspy (wyspa = pole budowy), Serce Otchłani |
+| `boss-nimfa/straznik/lewiatan/zywiolak/wieloryb/smok-chmur/pozeracz/oko/pan-pustki.webp` | bossowie map 11–13 |
 
 Grafiki wygenerowane przez AI: przed użyciem komercyjnym trzeba sprawdzić prawa.

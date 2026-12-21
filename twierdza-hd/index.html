@@ -82,6 +82,9 @@
   #speed.fast { color: var(--gold); border-color: rgba(255, 209, 102, .5); }
   #next { color: var(--mut); font-size: 12.5px; min-height: 16px; }
   #next b { color: var(--txt); }
+  #next .foe { display: inline-flex; align-items: center; gap: 2px; margin-right: 7px; font-weight: 800; color: var(--txt); font-size: 12px; height: 16px; vertical-align: top; }
+  #next .foe canvas { width: 20px; height: 20px; margin: -2px 0; }
+  #next:has(.foe) { white-space: nowrap; overflow: hidden; }
   #hint { color: var(--acc2); font-size: 12px; min-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   #cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
@@ -195,6 +198,8 @@
   #ov .brand .hd { display: inline-block; vertical-align: 14px; margin-left: 7px; padding: 3px 7px; border-radius: 7px; background: var(--acc); color: #2a1205; font-size: 13px; letter-spacing: .04em; text-shadow: none; }
   #ov.intro .sub { margin-bottom: 12px; }
   #ov .maps { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 0 0 7px; }
+  #ov .maps.many { grid-template-columns: repeat(13, 1fr); gap: 3px; }
+  @media (max-width: 560px) { #ov .maps.many { grid-template-columns: repeat(7, 1fr); gap: 5px; } #ov .maps.many button { aspect-ratio: auto; height: 34px; } }
   #ov .maps button { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid var(--line);
     background: rgba(255, 255, 255, .05); font-size: 17px; line-height: 1; }
   #ov .maps button.on { border-color: var(--acc); background: rgba(255, 138, 61, .2); box-shadow: 0 0 0 2px rgba(255, 138, 61, .45) inset; }
@@ -498,7 +503,27 @@ const MAPS = [
     rocks: [[0, 0], [8, 0], [0, 11], [8, 11]],
     art: { ground: 'ground-10', road: 'road-10', rocks: ['rock-10a', 'rock-10b'], key: 'key10', edge: '20,16,28', tuft: ['170,90,255', '90,60,140'] },
     rule: 'Trzy wejścia: ostatnia bitwa na trzech frontach', blurb: 'finał · trzy drogi zbiegają się u bram' },
+  // Advanced only
+  { id: 'ruiny', name: 'Zatopione Ruiny', icon: '🌊', adv: true, cols: 9, rows: 12, waves: arc({ grunt: 1.1, brute: 1.1 }), bosses: bosses('Wodna Nimfa', 'Strażnik Ruin', 'Lewiatan', 1 / 1.4),
+    hp: 1, hpw: 1, gold: 120, unlockAll: true,
+    path: [[8, -1], [8, 3], [2, 3], [2, 6], [6, 6], [6, 9], [1, 9], [1, 11]], rocks: [[0, 0], [0, 6], [8, 11], [4, 11], [4, 0]],
+    flood: [[4, 4], [5, 4], [4, 5], [5, 5], [3, 7], [4, 7], [3, 8], [4, 8], [5, 2], [4, 2], [7, 7], [7, 8]],
+    art: { ground: 'ground-11', road: 'road-11', rocks: ['rock-11a', 'rock-11b'], key: 'key11', edge: '70,96,92', tuft: ['96,170,150', '190,180,140'] },
+    rule: 'Przypływ: co trzecią falę woda zalewa niebieskie pola i wyłącza stojące tam wieże', blurb: 'co trzecią falę przypływ wyłącza wieże na niebieskich polach' },
+  { id: 'wyspy', name: 'Podniebne Wyspy', icon: '🪽', adv: true, cols: 9, rows: 12, waves: arc({ runner: 1.2, swarm: 1.1 }), bosses: bosses('Żywiołak Burzy', 'Podniebny Wieloryb', 'Smok Chmur', 1 / 1.4),
+    hp: 1, hpw: 1, gold: 120, unlockAll: true,
+    path: [[0, -1], [0, 3], [5, 3], [5, 1], [8, 1], [8, 7], [3, 7], [3, 10], [7, 10], [7, 11]], rocks: [[0, 11], [0, 7], [2, 0]],
+    pads: [[1, 1], [1, 2], [2, 2], [4, 2], [3, 4], [4, 4], [6, 2], [7, 2], [6, 3], [6, 4], [7, 4], [7, 5], [6, 6], [5, 6], [4, 6], [2, 8], [4, 8], [5, 8], [4, 9], [6, 9], [2, 6], [1, 4]],
+    art: { ground: 'ground-12', road: 'road-12', rocks: ['rock-12b'], pad: 'pad-12', key: 'key12', edge: '176,186,210', tuft: ['255,255,255', '226,214,190'] },
+    rule: 'Wyspy: budujesz tylko na nich, a niebo pełne jest gargulców', blurb: 'wieże tylko na 22 wyspach · całe stada gargulców' },
+  { id: 'serce', name: 'Serce Otchłani', icon: '🕳️', adv: true, cols: 9, rows: 12, waves: arc({ grunt: 1.1, runner: 1.1, brute: 1.1, swarm: 1.1 }), bosses: bosses('Pożeracz Dusz', 'Oko Otchłani', 'Pan Pustki', 1 / 1.4),
+    hp: 1, hpw: 1, gold: 120, unlockAll: true, gates: 4,
+    paths: [[[-1, 1], [7, 1], [7, 3], [1, 3], [1, 6], [4, 6]], [[9, 10], [1, 10], [1, 8], [7, 8], [7, 6], [4, 6]], [[9, 3], [1, 3], [1, 6], [4, 6]]],
+    rocks: [[0, 0], [0, 11], [8, 11], [8, 0], [4, 4]],
+    art: { ground: 'ground-13', road: 'road-13', rocks: ['rock-13a', 'rock-13b'], key: 'key13', edge: '30,14,18', tuft: ['255,110,60', '200,60,140'] },
+    rule: 'Portale: od fali 5 i od fali 9 otwiera się kolejne wejście', blurb: 'prawdziwy finał · co cztery fale otwiera się nowy portal' },
 ];
+const BASIC_MAPS = MAPS.filter((m) => !m.adv).length;
 
 // ===================== Advanced mode: spells, boss skills, extra enemies. Basic never touches any of it =====================
 const SPELLS = {
@@ -527,6 +552,9 @@ const BOSS_SKILLS = {
   'Rycerz Upiorów': ['charge'], Nekromanta: ['summon'], 'Kościany Smok': ['stun', 'split'],
   'Kryształowy Pająk': ['summon'], Bazyliszek: ['stun'], 'Kryształowy Tytan': ['shield', 'split'],
   Harpia: ['dive'], Gryf: ['charge'], 'Burzowy Olbrzym': ['stun', 'shield'],
+  'Wodna Nimfa': ['heal'], 'Strażnik Ruin': ['shield'], Lewiatan: ['dive', 'stun'],
+  'Żywiołak Burzy': ['stun'], 'Podniebny Wieloryb': ['summon'], 'Smok Chmur': ['charge', 'heal'],
+  'Pożeracz Dusz': ['heal'], 'Oko Otchłani': ['stun'], 'Pan Pustki': ['summon', 'fury'],
   'Mroczny Rycerz': ['shield'], 'Demon Otchłani': ['fury'], 'Cesarz Otchłani': ['summon', 'shield'],
 };
 // extra groups per wave, on top of a slightly thinned-out Basic wave
@@ -541,6 +569,7 @@ const ADV_MAPS = {
   dolina: { hp: 1.15 }, kanion: { hp: 1.3, w: { slime: 1.3 } }, przelecz: { hp: 1.15, w: { gargoyle: 1.3 } }, bagna: { hp: 1.25, w: { slime: 1.5 } },
   wulkan: { hp: 0.7, w: { shield: 1.3 } }, zatoka: { hp: 1, w: { gargoyle: 1.2 } }, nekropolia: { hp: 0.65, w: { shaman: 1.5 } },
   jaskinie: { hp: 0.85, w: { shield: 1.5, gargoyle: 0 } }, szczyty: { hp: 1.15, w: { gargoyle: 1.5 } }, cytadela: { hp: 0.85, w: { shaman: 1.3, shield: 1.2 } },
+  ruiny: { hp: 0.95, w: { slime: 1.6 } }, wyspy: { hp: 1.1, w: { gargoyle: 2.2, shield: 0.6 } }, serce: { hp: 0.55, w: { shaman: 1.4, slime: 1.2, gargoyle: 0.8 } },
 };
 const thin = (n) => Math.max(1, Math.round(n * 0.85));
 function advWaves(M) {
@@ -549,7 +578,7 @@ function advWaves(M) {
     ...(ADV_ADD[i + 1] || []).map(([type, n, gap, delay]) => [type, Math.round(n * (w[type] ?? 1)), gap, delay]).filter((g) => g[1] > 0)]); // weight 0: never on this map
 }
 
-let MAP, COLS, ROWS, WAVES, BOSSES, PATH, PATHS, AIR, CELLS, ROCKS, PADS, LV, ADV = false;
+let MAP, COLS, ROWS, WAVES, BOSSES, PATH, PATHS, AIR, CELLS, ROCKS, PADS, FLOOD, LV, ADV = false;
 function setMap(i, adv = false) {
   MAP = MAPS[i] || MAPS[0]; ADV = adv;
   COLS = MAP.cols; ROWS = MAP.rows; WAVES = adv ? advWaves(MAP) : MAP.waves; BOSSES = MAP.bosses;
@@ -559,6 +588,7 @@ function setMap(i, adv = false) {
   CELLS = new Set(PATHS.flatMap((P) => [...P.cells]));
   const key = ([c, r]) => r * COLS + c;
   ROCKS = new Set((MAP.rocks || []).map(key));
+  FLOOD = MAP.flood ? new Set(MAP.flood.map(key)) : null;
   PADS = MAP.pads ? new Set(MAP.pads.map(key)) : null; // lava maps: towers only on these tiles
   LV = {}; // tower stats on this map (fog shortens every range)
   const far = (k, l) => ({ ...l, range: l.range * (k === 'banner' ? 1 : MAP.range || 1) });
@@ -661,7 +691,7 @@ function refreshCombos(S) {
 }
 function refreshAuras(S) { // banners speed up the eight tiles around them; two banners do not add up
   for (const t of S.towers) { t.aura = 0; t.loot = 0; }
-  for (const b of S.towers) if (b.type === 'banner') for (const t of S.towers) {
+  for (const b of S.towers) if (b.type === 'banner' && !isFlooded(S, b)) for (const t of S.towers) {
     if (t.type === 'banner' || Math.abs(t.c - b.c) > 1 || Math.abs(t.r - b.r) > 1) continue;
     const st = stats(b);
     t.aura = Math.max(t.aura, st.aura); t.loot = Math.max(t.loot, st.loot || 0);
@@ -697,15 +727,25 @@ function sell(S, t) {
   refreshCombos(S);
   return v;
 }
+const openGates = (w) => (MAP.gates ? Math.min(PATHS.length, 1 + Math.floor((Math.max(1, w) - 1) / MAP.gates)) : PATHS.length);
+const GATE_GOLD = 160; // paid when a portal opens, to put up a defence on the new road
+function roadFor(w, i) { // enemies take turns; a portal that has just opened lets through only every third one
+  const n = openGates(w);
+  if (!MAP.gates || n < 2) return i % n;
+  return i % 3 === 2 ? n - 1 : (i - Math.floor(i / 3)) % (n - 1);
+}
+const tideAt = (w) => !!FLOOD && w > 0 && w % 3 === 0;
+const isFlooded = (S, t) => S.waveActive && tideAt(S.wave) && FLOOD.has(t.r * COLS + t.c);
 function startWave(S) {
   if (S.waveActive || S.over || S.wave >= WAVES.length) return false;
   S.wave++; S.waveActive = true; S.waveT = 0;
   const q = [];
   WAVES[S.wave - 1].forEach(([type, count, gap, delay = 0], gi) => {
     const n = waveCount(S.D, type, count, S.wave), g = gap / Math.sqrt(dmul(S.D.count, S.wave)); // harder: more enemies, packed tighter
-    for (let i = 0; i < n; i++) q.push({ t: delay + i * g, type, p: (gi + i) % PATHS.length }); // more roads: enemies take turns
+    for (let i = 0; i < n; i++) q.push({ t: delay + i * g, type, p: roadFor(S.wave, gi + i) }); // more roads: enemies take turns
   });
   S.queue = q.sort((a, b) => a.t - b.t);
+  if (S.adv && FLOOD) refreshAuras(S);
   S.ev.push({ type: 'waveStart', wave: S.wave, boss: !!BOSSES[S.wave] });
   return true;
 }
@@ -942,6 +982,7 @@ function step(S, dt) {
     const st = stats(t), m = t.m;
     t.recoil = Math.max(0, t.recoil - dt * 3);
     if (t.type === 'banner') continue;
+    if (S.adv && FLOOD && isFlooded(S, t)) { t.tgt = null; t.tgt2 = null; t.heat = 0; continue; }
     if (t.stun > 0) { t.tgt = null; t.tgt2 = null; continue; }
     if (t.type === 'laser') { laserStep(S, t, st, dt * haste(t)); continue; }
     if ((t.cd -= dt * haste(t)) > 0) continue;
@@ -1037,9 +1078,11 @@ function step(S, dt) {
   if (S.lives <= 0) { S.lives = 0; S.over = 'lose'; S.ev.push({ type: 'lose' }); return; }
   if (S.waveActive && !S.queue.length && !S.enemies.length) {
     S.waveActive = false;
+    if (S.adv && FLOOD) refreshAuras(S);
     const last = S.wave >= WAVES.length, bonus = last ? 0 : Math.round(waveBonus(S.wave) * S.D.gold);
     S.gold += bonus; S.earned += bonus;
     S.ev.push({ type: 'waveEnd', wave: S.wave, bonus });
+    if (MAP.gates && !last && openGates(S.wave + 1) > openGates(S.wave)) { S.gold += GATE_GOLD; S.earned += GATE_GOLD; }
     for (const k of towerKeys()) if (TOWERS[k].unlock === S.wave && !S.unlocked.has(k)) { S.unlocked.add(k); S.ev.push({ type: 'unlock', k }); }
     if (last) { S.over = 'win'; S.ev.push({ type: 'win' }); }
   }
@@ -1072,7 +1115,9 @@ const BASE_ART = ['base-1', 'base-2', 'base-3', 'head-archer', 'head-cannon', 'h
 const ADV_ART = ['enemy-shaman', 'enemy-shield', 'enemy-gargoyle', 'enemy-slime', 'spell-meteor', 'spell-frost', 'spell-rage', 'alchemist', 'banner', ...ADV_KEYS.flatMap((k) => [`spec-${k}-0`, `spec-${k}-1`])];
 const IMG = {}, TINT = {}, ICONS = [], ASKED = new Set();
 const HEADS = { archer: 'head-archer', cannon: 'head-cannon', laser: 'head-laser', rocket: 'head-rocket', frost: 'frost', tesla: 'tesla', alchemist: 'alchemist', banner: 'banner' };
-const BOSS_ART = { Herszt: ['boss-herszt', '255,70,60'], Kolos: ['boss-kolos', '255,140,40'], 'Władca Cieni': ['boss-wladca', '190,90,255'],
+const BOSS_ART = { 'Wodna Nimfa': ['boss-nimfa', '90,230,230'], 'Strażnik Ruin': ['boss-straznik', '120,240,210'], Lewiatan: ['boss-lewiatan', '60,180,220'],
+  'Żywiołak Burzy': ['boss-zywiolak', '150,170,255'], 'Podniebny Wieloryb': ['boss-wieloryb', '150,210,255'], 'Smok Chmur': ['boss-smok-chmur', '255,236,170'],
+  'Pożeracz Dusz': ['boss-pozeracz', '130,255,190'], 'Oko Otchłani': ['boss-oko', '255,130,40'], 'Pan Pustki': ['boss-pan-pustki', '255,70,60'], Herszt: ['boss-herszt', '255,70,60'], Kolos: ['boss-kolos', '255,140,40'], 'Władca Cieni': ['boss-wladca', '190,90,255'],
   'Król Skorpionów': ['boss-skorpion', '140,255,110'], 'Czerw Piasków': ['boss-czerw', '255,170,80'], 'Przeklęty Faraon': ['boss-faraon', '80,240,220'],
   Yeti: ['boss-yeti', '170,220,255'], 'Lodowy Golem': ['boss-golem-lod', '90,230,255'], 'Mroźny Smok': ['boss-smok-lod', '140,200,255'],
   'Bagienny Troll': ['boss-troll', '150,200,90'], Hydra: ['boss-hydra', '60,210,180'], 'Wiedźma Moczarów': ['boss-wiedzma', '150,255,90'],
@@ -1124,7 +1169,8 @@ let diff = DIFFS[store.get('diff', 'normal')] ? store.get('diff', 'normal') : 'n
 // Basic and Advanced keep separate progress, but a map opened in Basic is open in Advanced too
 let mode = store.get('mode', 'basic') === 'adv' ? 'adv' : 'basic';
 const wonTags = (md = mode) => store.get(md === 'adv' ? 'adv.won' : 'won', []).map((w) => (w.includes(':') ? w : `${MAPS[0].id}:${w}`));
-const openIn = (md) => Math.min(MAPS.length - 1, Math.max(store.get(md === 'adv' ? 'adv.maps' : 'maps', 0) | 0, 0, ...wonTags(md).map((w) => MAPS.findIndex((m) => w.startsWith(m.id + ':')) + 1)));
+const mapCount = (md = mode) => (md === 'adv' ? MAPS.length : BASIC_MAPS);
+const openIn = (md) => Math.min(mapCount(md) - 1, Math.max(store.get(md === 'adv' ? 'adv.maps' : 'maps', 0) | 0, 0, ...wonTags(md).map((w) => MAPS.findIndex((m) => w.startsWith(m.id + ':')) + 1)));
 const mapsOpen = () => (mode === 'adv' ? Math.max(openIn('adv'), openIn('basic')) : openIn('basic'));
 let mapSel = Math.min(store.get('map', 0) | 0, mapsOpen());
 loadArt([...BASE_ART, ...(mode === 'adv' ? ADV_ART : []), ...mapArt(0), ...mapArt(mapSel)]);
@@ -1438,8 +1484,8 @@ function castleAt() { // last road tile; the painted gate (left wall) turns to f
 }
 function portalsAt() { // where each road enters the board (a fork shares its portal)
   const out = [];
-  for (const P of PATHS) {
-    const a = P.pts[0], p = { x: Math.min(COLS, Math.max(0, a.x)), y: Math.min(ROWS, Math.max(0, a.y)) };
+  for (const [i, P] of PATHS.entries()) {
+    const a = P.pts[0], p = { x: Math.min(COLS, Math.max(0, a.x)), y: Math.min(ROWS, Math.max(0, a.y)), i };
     if (!out.some((q) => q.x === p.x && q.y === p.y)) out.push(p);
   }
   return out;
@@ -1726,8 +1772,9 @@ function drawPortal(g, s, time) {
   const d = s * 1.25;
   for (const pa of portalsAt()) {
     const x = pa.x * s, y = pa.y * s;
-    glow(g, x, y, s * 0.85, '190,110,255', 0.32 + 0.1 * Math.sin(time * 2));
-    g.save(); g.translate(x, y); g.rotate(-time * 0.2); g.drawImage(im, -d / 2, -d / 2, d, d); g.restore();
+    const shut = pa.i >= openGates(S.waveActive ? S.wave : S.wave + 1); // Serce Otchłani: gates that open later
+    if (!shut) glow(g, x, y, s * 0.85, '190,110,255', 0.32 + 0.1 * Math.sin(time * 2));
+    g.save(); g.translate(x, y); g.rotate(shut ? 0 : -time * 0.2); if (shut) g.globalAlpha = 0.35; g.drawImage(im, -d / 2, -d / 2, d, d); g.restore();
   }
 }
 
@@ -1791,8 +1838,18 @@ function draw(time) {
     }
   }
 
+  if (FLOOD) { // tide: a hint of blue on dry ground, real water while it is in
+    const up = S.waveActive && tideAt(S.wave), soon = !S.waveActive && tideAt(S.wave + 1);
+    V.tide = (V.tide || 0) + ((up ? 1 : soon ? 0.35 : 0) - (V.tide || 0)) * 0.05;
+    for (const k of FLOOD) {
+      const c = k % COLS, r = (k / COLS) | 0, w = Math.sin(time * 1.7 + c * 1.3 + r * 0.9);
+      ctx.fillStyle = `rgba(40,150,200,${0.13 + 0.45 * V.tide + 0.04 * w})`; rr(ctx, c * s + 1, r * s + 1, s - 2, s - 2, s * 0.14); ctx.fill();
+      ctx.strokeStyle = `rgba(150,230,255,${0.35 + 0.4 * V.tide})`; ctx.lineWidth = Math.max(1, s * 0.03); ctx.stroke();
+      if (V.tide > 0.2) { ctx.strokeStyle = `rgba(230,250,255,${0.6 * V.tide})`; for (const o of [0.35, 0.65]) { ctx.beginPath(); for (let i = 0; i <= 8; i++) { const q = i / 8; ctx.lineTo((c + 0.12 + q * 0.76) * s, (r + o + Math.sin(q * 9 + time * 2.4 + c) * 0.035) * s); } ctx.stroke(); } }
+    }
+  }
   for (const r of FX.scars) glow(ctx, r.x * s, r.y * s, r.r * s, '20,12,8', 0.55 * (1 - r.t / r.life));
-  if (S.adv && !S.over && (S.waveActive ? S.queue.some((q) => ENEMIES[q.type].air) : S.wave < WAVES.length && WAVES[S.wave].some((q) => ENEMIES[q[0]].air))) for (const P of AIR) { // where the flyers will go
+  if (S.adv && !S.over && (S.waveActive ? S.queue.some((q) => ENEMIES[q.type].air) : S.wave < WAVES.length && WAVES[S.wave].some((q) => ENEMIES[q[0]].air))) for (const P of AIR.slice(0, openGates(S.waveActive ? S.wave : S.wave + 1))) { // where the flyers will go
     const [a, b] = P.pts;
     ctx.setLineDash([s * 0.16, s * 0.2]); ctx.lineDashOffset = -time * s * 0.6; ctx.strokeStyle = 'rgba(255,120,125,.6)'; ctx.lineWidth = Math.max(1.5, s * 0.05);
     ctx.beginPath(); ctx.moveTo(a.x * s, a.y * s); ctx.lineTo(b.x * s, b.y * s); ctx.stroke(); ctx.setLineDash([]);
@@ -1803,6 +1860,7 @@ function draw(time) {
     t.va = t.va == null ? t.angle : t.va + Math.atan2(Math.sin(t.angle - t.va), Math.cos(t.angle - t.va)) * 0.35;
     drawTower(ctx, t.type, t.level, t.x * s, t.y * s, s, t.va, t.type === 'laser' ? t.heat : t.recoil, time, t.spec);
     if (t.rage > 0) { glow(ctx, t.x * s, t.y * s, s * 0.75, '255,180,70', 0.35 + 0.15 * Math.sin(time * 14)); ctx.strokeStyle = 'rgba(255,205,110,.9)'; ctx.lineWidth = Math.max(1.5, s * 0.05); rr(ctx, t.c * s + 2, t.r * s + 2, s - 4, s - 4, s * 0.15); ctx.stroke(); }
+    if (FLOOD && isFlooded(S, t)) { ctx.fillStyle = 'rgba(30,120,175,.55)'; rr(ctx, t.c * s + 2, t.r * s + 2, s - 4, s - 4, s * 0.12); ctx.fill(); ctx.strokeStyle = 'rgba(220,248,255,.85)'; ctx.lineWidth = Math.max(1, s * 0.035); const k = (time * 0.6 + t.c * 0.3) % 1; circle(ctx, t.x * s, t.y * s, s * (0.1 + 0.32 * k)); ctx.stroke(); }
     if (t.stun > 0) {
       ctx.fillStyle = 'rgba(20,18,34,.55)'; rr(ctx, t.c * s + 2, t.r * s + 2, s - 4, s - 4, s * 0.12); ctx.fill();
       for (let i = 0; i < 3; i++) { const a = time * 4 + (i * Math.PI * 2) / 3; ctx.fillStyle = '#ffe27a'; circle(ctx, (t.x + Math.cos(a) * 0.28) * s, (t.y + Math.sin(a) * 0.28) * s, s * 0.06); ctx.fill(); }
@@ -2026,6 +2084,8 @@ function handleEvents() {
       case 'waveEnd':
         sfx.coin();
         if (ev.wave < WAVES.length) toast(`Fala ${ev.wave} odparta · premia +${ev.bonus} 🪙`);
+        if (MAP.gates && openGates(ev.wave + 1) > openGates(ev.wave)) setTimeout(() => { sfx.boss(); FX.shake = 0.8; banner('Otwiera się nowy portal!', true); toast(`🕳️ Wrogowie pójdą też nową drogą · dostajesz ${GATE_GOLD} 🪙 na obronę`); }, 900);
+        else if (tideAt(ev.wave + 1)) setTimeout(() => toast('🌊 Nadchodzi przypływ: w następnej fali niebieskie pola nie strzelają'), 900);
         break;
       // Advanced
       case 'splat': sfx.splat(); FX.rings.push({ x: ev.x, y: ev.y, r0: 0.1, r1: ev.r, t: 0, life: 0.6, col: '160,235,70', fill: 0.32 }); burst(ev.x, ev.y, 8, ['#a8f04e', '#e4ff9a', '#5c8f22'], 1.8, 0.06, 0.6); break;
@@ -2073,6 +2133,7 @@ let toastTimer = 0;
 function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2300); }
 function banner(text, boss) { const b = $('banner'); b.textContent = text; b.className = ''; void b.offsetWidth; b.className = 'go' + (boss ? ' boss' : ''); }
 function summary(w) {
+  if (S.adv) return waveGroups(S, w).map((g) => h('span', { class: `foe${g.type === 'boss' ? ' king' : ''}`, title: g.name, 'aria-label': `${g.count}× ${g.name}` }, foeCanvas(g.type, 20, g.name), g.type === 'boss' ? '👑' : g.count)); // up to eight kinds: pictures keep it on one line
   const out = [];
   waveGroups(S, w).forEach((g, i) => { if (i) out.push(' · '); out.push(g.type === 'boss' ? h('b', null, `👑 ${g.name}`) : `${g.count}× ${g.name}`); });
   return out;
@@ -2143,7 +2204,7 @@ function updateHud() {
   sw.disabled = S.waveActive || !!S.over || S.wave >= WAVES.length;
   sw.textContent = S.waveActive ? `Fala ${S.wave} trwa…` : S.wave >= WAVES.length ? 'Koniec' : `▶ Start fali ${S.wave + 1}`;
   $('next').replaceChildren(...(S.waveActive ? ['Pozostało wrogów: ', h('b', null, S.enemies.length + S.queue.length)]
-    : S.wave < WAVES.length ? ['Następna: ', ...summary(S.wave + 1)] : []));
+    : S.wave < WAVES.length ? [S.adv ? '' : 'Następna: ', ...summary(S.wave + 1)] : []));
   const how = touchMode ? 'Stuknij pole: podgląd zasięgu · stuknij jeszcze raz: postaw' : 'Kliknij pole przy drodze · PPM lub Esc: anuluj';
   $('hint').textContent = aim ? `${SPELLS[aim].icon} ${SPELLS[aim].name}: ${touchMode ? 'stuknij' : 'kliknij'} miejsce na planszy` : buildType && S.adv && innerWidth <= 560 && !ghostHint ? `${TOWERS[buildType].name} · ${TOWERS[buildType].role} · ${buildType === 'banner' ? 'postaw między wieżami' : `🔗 ${partnersOf(buildType).join(', ')}`}` : buildType
     ? ghostHint || (S.towers.length < 2 ? how : `🔗 Łączy się z: ${partnersOf(buildType).join(' · ')}${comboTiles ? ' — kolorowe pola dają kombinację' : ''}`)
@@ -2266,10 +2327,10 @@ const toggleSpeed = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.
 const toggleMute = () => { muted = !muted; };
 
 // ---------- overlays ----------
-function foeCanvas(type, size) {
+function foeCanvas(type, size, name = '') {
   const c = h('canvas'), d = Math.min(3, window.devicePixelRatio || 1), g = c.getContext('2d');
   c.width = c.height = size * d; g.scale(d, d);
-  drawBody(g, { type, x: 0.5, y: 0.5, dx: 1, dy: 0, r: type === 'gargoyle' ? 0.19 : 0.31, id: 1, block: 6, slow: 0, flash: 0, hp: 1, maxHp: 1 }, size, 0.5);
+  drawBody(g, { type, name, boss: type === 'boss', x: 0.5, y: 0.5, dx: 1, dy: 0, r: type === 'gargoyle' ? 0.22 : 0.31, id: 1, block: 6, slow: 0, flash: 0, hp: 1, maxHp: 1 }, size, 0.5);
   return c;
 }
 function iconCanvas(type, size) { const c = h('canvas'); paintIcon(c, type, 1, size); if (artLeft) ICONS.push([c, type, size, 1]); return c; }
@@ -2307,8 +2368,8 @@ function modePicker() {
 }
 function mapPicker() {
   const top = mapsOpen(), won = wonTags(), M = MAPS[mapSel];
-  const info = h('div', { class: 'mapinfo' }, h('b', null, `${M.icon} ${M.name}`, h('small', null, `mapa ${mapSel + 1} z ${MAPS.length}`)), h('span', null, M.blurb));
-  const chips = MAPS.map((m, i) => {
+  const info = h('div', { class: 'mapinfo' }, h('b', null, `${M.icon} ${M.name}`, h('small', null, `mapa ${mapSel + 1} z ${mapCount()}`)), h('span', null, M.blurb));
+  const chips = MAPS.slice(0, mapCount()).map((m, i) => {
     const open = i <= top, done = won.some((w) => w.startsWith(m.id + ':'));
     const b = h('button', { class: `${open ? '' : 'lock'}${done ? ' won' : ''}${i === mapSel ? ' on' : ''}`, title: open ? m.name : 'Mapa zablokowana',
       'aria-label': `Mapa ${i + 1}: ${m.name}${open ? '' : ' (zablokowana)'}${done ? ' (obroniona)' : ''}` }, m.icon);
@@ -2318,7 +2379,7 @@ function mapPicker() {
     };
     return b;
   });
-  return [h('div', { class: 'maps' }, chips), info];
+  return [h('div', { class: `maps${mode === 'adv' ? ' many' : ''}` }, chips), info];
 }
 function showIntro() {
   const play = h('button', { class: 'btn primary big', id: 'play' }, 'Graj');
@@ -2345,7 +2406,7 @@ function guideBody(tab) {
       h('li', null, 'Wybierz wieżę na dole i postaw ją obok drogi. Stuknij wieżę, by ją ulepszyć (do poziomu 3) albo sprzedać (zwrot 70%).'),
       h('li', null, 'Na pierwszej mapie co dwie fale dostajesz nową broń: Teslę, Laser i Rakiety.'),
       h('li', null, 'Wieże stojące obok siebie (po skosie też) tworzą kombinacje — zakładka 🔗.'),
-      h('li', null, `Obroń mapę przez 12 fal, a odblokujesz następną. Map jest ${MAPS.length}: każda ma inny układ drogi i nowych bossów, a od trzeciej — własną zasadę (lód, mgła, platformy na lawie, kilka wejść…).`),
+      h('li', null, `Obroń mapę przez 12 fal, a odblokujesz następną. Map jest ${mapCount()}: każda ma inny układ drogi i nowych bossów, a od trzeciej — własną zasadę (lód, mgła, platformy na lawie, kilka wejść…).`),
       h('li', null, 'Przycisk 1×/2×/4× przyspiesza grę, gdy wiesz, co się dzieje.')),
     h('p', { class: 'keys' }, 'Skróty: 1–6 — wieże · Spacja — fala · F — tempo · U / S — ulepsz / sprzedaj · K — kombinacje · H — poradnik · Esc — anuluj')];
   if (tab === 'towers' && (playing ? S.adv : mode === 'adv')) return [h('p', { class: 'sub' }, 'Na poziomie 4 wybierasz jedną z dwóch specjalizacji. 🎯 w panelu wieży zmienia cel.'),
@@ -2383,7 +2444,7 @@ function showGuide(tab, back) {
 function closeGuide() { if (guideBack) guideBack(); else closeOv(); }
 
 function showEnd(win) {
-  const D = S.D, M = MAPS[S.map], next = win ? MAPS[S.map + 1] : null;
+  const D = S.D, M = MAPS[S.map], next = win && S.map + 1 < mapCount() ? MAPS[S.map + 1] : null;
   if (win) { // remember the win; the next map is the suggested next step, the difficulty stays as it is
     const won = wonTags(), tag = `${M.id}:${S.diff}`;
     const pre = mode === 'adv' ? 'adv.' : '';
@@ -2404,7 +2465,7 @@ function showEnd(win) {
     go.onclick = () => { mapSel = S.map + 1; store.set('map', mapSel); restart(); };
     const again = h('button', { class: 'btn side' }, '↺ Powtórz');
     again.onclick = restart;
-    kids.push(h('div', { class: 'nextmap' }, h('small', null, `Następny etap · mapa ${S.map + 2} z ${MAPS.length}`), h('b', null, `${next.icon} ${next.name}`), h('span', null, next.blurb)),
+    kids.push(h('div', { class: 'nextmap' }, h('small', null, `Następny etap · mapa ${S.map + 2} z ${mapCount()}`), h('b', null, `${next.icon} ${next.name}`), h('span', null, next.blurb)),
       h('div', { class: 'foot row' }, again, go));
   } else {
     const again = h('button', { class: 'btn primary big', id: 'again' }, win ? 'Zagraj ponownie' : 'Spróbuj ponownie');

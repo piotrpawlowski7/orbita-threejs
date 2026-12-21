@@ -50,4 +50,11 @@ S = fresh(); t = spot(S, 'archer'); const bn = [[t.c + 1, t.r], [t.c - 1, t.r], 
 S = fresh(); t = spot(S, 'archer'); const far = foe(S, 'grunt', 7.5, 50), big = foe(S, 'grunt', 8, 500), lead = foe(S, 'grunt', 8.5, 50); go(S, 0.02); const stt = G.stats(t);
 ok('targeting: first / strong / last', [['first', lead], ['strong', big], ['last', far]].every(([m, x]) => { t.mode = m; return G.pickTarget(S, t, stt) === x; }));
 S = G.newGame('normal', 0); S.gold = 1e5; ok('Basic: no new towers, no level 4', G.build(S, 'alchemist', 0, 0) === 'locked' && (t = G.build(S, 'archer', 0, 0)) && G.upgrade(S, t) === t && G.upgrade(S, t) === t && G.upgrade(S, t, 0) === 'max' && G.comboList().length === 7);
+// ---- maps 11-13
+S = fresh(10, 2); const wet = G.build(S, 'archer', 4, 4), dry = G.build(S, 'archer', 7, 4); e = foe(S, 'grunt', 14); go(S, 0.1); ok('tide is out on wave 2', !G.isFlooded(S, wet)); S.wave = 3; const d0 = wet.dmg; go(S, 3); ok('tide shuts blue tiles on wave 3', G.isFlooded(S, wet) && !G.isFlooded(S, dry) && wet.dmg === d0);
+const gates = (w) => { const S = G.newGame('normal', 12, { adv: true }); S.wave = w - 1; G.startWave(S); return new Set(S.queue.map((q) => q.p)).size; };
+ok('portals open on waves 5 and 9', [1, 4, 5, 8, 9, 12].map(gates).join() === '1,1,2,2,3,3');
+G.setMap(11, true); ok('islands: 22 places to build, none on the road', G.MAPS[11].pads.length === 22 && G.MAPS[11].pads.every(([c, r]) => !G.isPath(c, r) && !G.isRock(c, r)));
+for (const i of [10, 11, 12]) { G.setMap(i, true); ok(`map ${i + 1}: obstacles and tide tiles are off the road`, [...(G.MAPS[i].rocks || []), ...(G.MAPS[i].flood || [])].every(([c, r]) => !G.isPath(c, r))); }
+ok('Basic has ten maps', G.BASIC_MAPS === 10);
 console.log(fails ? `${fails} FAILED` : 'all good'); process.exit(fails ? 1 : 0);
