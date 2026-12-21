@@ -57,6 +57,18 @@ ok('portals open on waves 5 and 9', [1, 4, 5, 8, 9, 12].map(gates).join() === '1
 G.setMap(11, true); ok('islands: 22 places to build, none on the road', G.MAPS[11].pads.length === 22 && G.MAPS[11].pads.every(([c, r]) => !G.isPath(c, r) && !G.isRock(c, r)));
 for (const i of [10, 11, 12]) { G.setMap(i, true); ok(`map ${i + 1}: obstacles and tide tiles are off the road`, [...(G.MAPS[i].rocks || []), ...(G.MAPS[i].flood || [])].every(([c, r]) => !G.isPath(c, r))); }
 ok('Basic has ten maps', G.BASIC_MAPS === 10);
+// ---- expeditions: switch, caramel, teleport
+S = fresh(13, 2); { const f = G.forkAt(), before = foe(S, 'grunt', f - 0.5), past = foe(S, 'grunt', f + 1); before.speed = past.speed = 1; past.pi = 0;
+  ok('switch only works during a wave', (S.waveActive = false, G.flipSwitch(S) === 'idle')); S.waveActive = true;
+  ok('switch flips once, then recharges', G.flipSwitch(S) === true && G.flipSwitch(S) === 'cooldown'); go(S, 1.5);
+  ok('it reroutes those before the fork, not those past it', before.pi === 1 && past.pi === 0 && before.left > past.left + 5); go(S, 7); ok('and swings back by itself', S.route === 0); const late = foe(S, 'grunt', f - 0.3); late.speed = 1; go(S, 1); ok('later enemies take the short road', late.pi === 0); go(S, 11); ok('ready again after 20 s', G.flipSwitch(S) === true);
+  ok('the long road is longer', G.G_().PATHS[1].len - G.G_().PATHS[0].len === 8); }
+S = fresh(14, 2); { const at = (d, t = 'grunt') => { const e = foe(S, t, d); e.speed = 1; return G.vel(e); }; ok('caramel slows, sugar speeds up, the rest is normal', [at(3), at(8), at(12), at(20), at(25), at(28)].join() === '1,0.55,1.5,1,0.55,1.5'); ok('flyers do not care about sweets', at(6.5, 'gargoyle') === 1); }
+S = fresh(15, 2); { const P = G.G_().PATHS[0], j = P.jumps[0], e = foe(S, 'grunt', j - 0.2); e.speed = 1; let far = 0, px = null, warps = 0; for (let i = 0; i < 40; i++) { G.step(S, 1 / 60); for (const ev of S.ev) if (ev.type === 'warp') warps++; S.ev.length = 0; if (px && Math.hypot(e.x - px[0], e.y - px[1]) > 0.1) far++; px = [e.x, e.y]; }
+  ok('teleport is one jump, not a walk', far === 1 && warps === 1 && e.d > j); ok('road length counts both pieces', P.len === 29 && G.pathPos(j + 0.01, P).y > 10); ok('low gravity: cannons and rockets reach further', Math.abs(G.stats({ type: 'cannon', level: 1 }).range - 2.4 * 1.3) < 1e-9 && G.stats({ type: 'archer', level: 1 }).range === 2.5); }
+for (const i of [13, 14, 15]) { G.setMap(i, true); ok(`map ${i + 1}: obstacles are off the road`, G.MAPS[i].rocks.every(([c, r]) => !G.isPath(c, r))); }
+{ const was = { '2026-12-15': 'jaskinie poor+plated archer+cannon+frost+rocket+banner', '2026-12-18': 'bagna poor+drained archer+cannon+tesla+laser+banner', '2026-12-21': 'ruiny plated+fast archer+tesla+laser+rocket+alchemist', '2026-12-22': 'szczyty drained+fast archer+frost+laser+rocket+alchemist' };
+  ok('earlier daily challenges did not change', Object.entries(was).every(([d, w]) => { const x = G.dailyFor(d); return [G.MAPS[x.map].id, x.muts.join('+'), x.towers.join('+')].join(' ') === w; })); }
 // ---- stars, endless, daily, saving
 const { makeBot, ADV_PLAN } = await import('./bot.mjs'), run = makeBot(G), O = { random: 8, combo: 20, spells: true };
 ok('every map has a task for the third star', G.MAPS.every((m) => G.GOALS[m.id]));

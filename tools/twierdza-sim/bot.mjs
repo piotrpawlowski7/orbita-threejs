@@ -53,6 +53,11 @@ export function makeBot(G) {
       if (!s || typeof G.build(S, type, s.c, s.r) === 'string') break;
     }
   }
+  function lever(S) { // Zegarowe Miasto: throw the switch when a boss or a thick crowd is about to reach the fork
+    if (!G.G_().MAP.swi || S.swCd > 0) return;
+    const f = G.forkAt(), soon = S.enemies.filter((e) => !e.dead && !e.air && e.d < f && e.d > f - 5);
+    if (soon.some((e) => e.boss && e.d > f - 2.5) || soon.length >= 5) G.flipSwitch(S);
+  }
   function magic(S) {
     const seen = S.enemies.filter((e) => !e.dead && e.d > 0.8 && !(e.diveT > 0));
     if (!seen.length) return;
@@ -81,7 +86,7 @@ export function makeBot(G) {
       let guard = 0;
       while (S.waveActive && !S.over && guard++ < 60 * 400) {
         G.step(S, 1 / 60); S.ev.length = 0;
-        if ((acc += 1 / 60) > 1) { acc = 0; spend(S, o); if (S.adv && o.spells) magic(S); }
+        if ((acc += 1 / 60) > 1) { acc = 0; spend(S, o); if (S.adv && !o.noLever) lever(S); if (S.adv && o.spells) magic(S); }
       }
       if (guard >= 60 * 400) throw new Error(`wave never ended: map ${map + 1} wave ${S.wave}`);
     }

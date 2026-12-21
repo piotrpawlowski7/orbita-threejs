@@ -29,5 +29,7 @@ obrócone (lufy i wrogowie patrzą w +x, tak jak liczy to gra) i skonwertowane d
 | `spell-meteor/frost/rage.webp` | tryb Advanced: ikony czarów Meteor, Zamieć, Szał |
 | `ground/road/rock/key-11..13`, `pad-12.webp` | tryb Advanced, mapy 11–13: Zatopione Ruiny, Podniebne Wyspy (wyspa = pole budowy), Serce Otchłani |
 | `boss-nimfa/straznik/lewiatan/zywiolak/wieloryb/smok-chmur/pozeracz/oko/pan-pustki.webp` | bossowie map 11–13 |
+| `ground/road/rock/key-14..16` | tryb Advanced, wyprawy: Zegarowe Miasto, Cukierkowa Kraina, Baza na Księżycu (22 grudnia 2026) |
+| `boss-zegarmistrz/golem-mosiadz/automat/piernik/zelek/lukier/pasozyt/krater/krolowa-obcych.webp` | bossowie wypraw |
 
 Grafiki wygenerowane przez AI: przed użyciem komercyjnym trzeba sprawdzić prawa.
