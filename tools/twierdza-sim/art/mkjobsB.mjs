@@ -1,0 +1,28 @@
+import { writeFileSync } from 'node:fs';
+const D = 'assets-src/twierdza-hd/';
+const up = (d) => `Use the attached image as the base design (same painting style, same strict top-down view, same scale and framing, muzzle pointing straight UP toward the top edge). Paint an elite specialised version of it: ${d} Clearly different silhouette and accent color than the original. About 80% of the image.`;
+const ob = (d) => `Use the attached image as a STYLE reference (painting style, materials, detail, framing). Paint a different object seen from directly above: ${d} Compact, about 78% of the image.`;
+const J = [
+  ['spec-archer-0', 'head-archer.png', up('a massive steel arbalest with thick gold-trimmed steel limbs, a long scoped rail and one huge heavy glowing-amber armor piercing bolt. Accent: gold and polished steel.')],
+  ['spec-archer-1', 'head-archer.png', up('a triple crossbow turret with three separate bows fanned out side by side, three loaded green-fletched bolts pointing up in a slight fan. Accent: emerald green cloth and light wood.')],
+  ['spec-cannon-0', 'probe-cannon-head.png', up('a siege mortar: a very wide, short, gaping barrel with thick banded iron rings and a glowing ember-orange bore, on a heavy round bronze mount with recoil struts. Accent: ember orange.')],
+  ['spec-cannon-1', 'probe-cannon-head.png', up('a demolition cannon: twin side-by-side long rifled barrels in blue-tempered steel with drill-shaped muzzles and riveted armor plates. Accent: cold blue steel.')],
+  ['spec-frost-0', 'frost.png', ob('a glacier spire: a massive compact star of deep-blue solid ice blocks and long sharp icicles in six-fold symmetry around a dark sapphire frozen heart, silver frame. Deep blue, heavy and solid.')],
+  ['spec-frost-1', 'frost.png', ob('a brittle-ice prism spire: thin cracked shards of violet and pink translucent ice in eight-fold symmetry floating around a bright lilac glowing orb, hairline fractures glowing. Violet and pink.')],
+  ['spec-tesla-0', 'tesla.png', ob('a storm tesla coil: multiple concentric dark violet and copper rings with six arms ending in glowing purple spheres, a swirling purple storm vortex in the center with lightning. Purple.')],
+  ['spec-tesla-1', 'tesla.png', ob('a stun coil: a thick brass capacitor drum with four fat golden electrodes in a cross shape, an intense yellow electric core and short yellow sparks. Bright yellow and brass.')],
+  ['spec-laser-0', 'head-laser.png', up('a prism emitter with TWO parallel slim barrels each ending in a cyan diamond prism lens, a large cyan glowing prism crystal in the housing. Accent: bright cyan.')],
+  ['spec-laser-1', 'head-laser.png', up('a furnace beam emitter: one very thick short barrel with an incandescent orange-hot lens, glowing orange heat vents and molten channels along the housing. Accent: molten orange.')],
+  ['spec-rocket-0', 'head-rocket.png', up('a swarm launcher: a wide box with eight small tubes in two rows of four, each holding a tiny rocket with a magenta nose cone pointing up. Accent: magenta.')],
+  ['spec-rocket-1', 'head-rocket.png', up('a warhead launcher: one single gigantic fat rocket with a crimson nose cone and yellow-black hazard bands lying on a heavy armored cradle, pointing up. Accent: crimson red.')],
+  ['alchemist', 'probe-cannon-head.png', ob('an alchemist flask thrower turret: a round brass and dark-wood turret ring carrying a small wooden catapult arm that points straight UP toward the top edge and holds a round glass flask of glowing toxic green liquid, small green vials and copper pipes around it. Toxic green and brass.')],
+  ['spec-alchemist-0', 'probe-cannon-head.png', ob('a plague thrower turret: a round rusty iron turret ring overgrown with lime-green glowing fungus, a catapult arm pointing straight UP toward the top edge holding a skull-shaped flask leaking lime-green gas. Lime green and dark iron.')],
+  ['spec-alchemist-1', 'probe-cannon-head.png', ob('an acid sprayer turret: a round corroded copper turret ring with two glass tanks full of glowing yellow acid and a brass spray nozzle pointing straight UP toward the top edge, dripping yellow acid. Bright yellow and copper.')],
+  ['banner', 'base-3.png', ob('a war banner stand: a round stone plinth with a golden spear-topped pole in the center and a rectangular royal-red cloth banner with a golden lion emblem spread out flat toward the bottom, gold tassels. Royal red and gold.')],
+  ['spec-banner-0', 'base-3.png', ob('a war drum stand: two large round war drums with stretched pale leather skins and red-painted rims seen from above, crossed drumsticks, small red pennants around them. Bright red and wood.')],
+  ['spec-banner-1', 'base-3.png', ob('a royal treasury stand: an open ornate chest overflowing with shining gold coins and gems, a small golden banner behind it, scattered coins around on a round plinth. Bright gold.')],
+];
+const spell = (d) => `Game ability icon, hand-painted stylized fantasy art, bold and readable at tiny size: ${d} Single centered object filling about 90% of the image, isolated on a fully transparent background, no frame, no text, no border.`;
+const jobs = J.map(([name, ref, prompt]) => ({ name, refs: [D + ref], prompt }));
+for (const [n, d] of [['meteor', 'a blazing orange meteor rock falling diagonally from upper right to lower left with a long fire trail.'], ['frost', 'a sharp white and ice-blue snowflake crystal with a swirling blizzard gust around it.'], ['rage', 'a crackling golden-yellow lightning bolt wrapped in orange battle flames.']]) jobs.push({ name: 'spell-' + n, prompt: spell(d), style: false });
+writeFileSync('jobsB.json', JSON.stringify(jobs, null, 1)); console.log(jobs.length);

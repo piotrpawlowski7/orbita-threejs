@@ -73,7 +73,7 @@ export function makeBot(G) {
   return function run(map, diff, o = {}, sd = 1, opts = {}) {
     seed = sd;
     const S = G.newGame(diff, map, opts); S.gold += o.bonus || 0;
-    const spots = spotsFor(map, S.adv), last = o.waves || G.G_().WAVES.length;
+    const spots = spotsFor(map, S.adv), last = o.waves || (opts.endless ? 60 : G.G_().WAVES.length);
     let acc = 0;
     while (S.wave < last && !S.over) {
       spend(S, o);

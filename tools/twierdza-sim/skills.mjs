@@ -57,4 +57,33 @@ ok('portals open on waves 5 and 9', [1, 4, 5, 8, 9, 12].map(gates).join() === '1
 G.setMap(11, true); ok('islands: 22 places to build, none on the road', G.MAPS[11].pads.length === 22 && G.MAPS[11].pads.every(([c, r]) => !G.isPath(c, r) && !G.isRock(c, r)));
 for (const i of [10, 11, 12]) { G.setMap(i, true); ok(`map ${i + 1}: obstacles and tide tiles are off the road`, [...(G.MAPS[i].rocks || []), ...(G.MAPS[i].flood || [])].every(([c, r]) => !G.isPath(c, r))); }
 ok('Basic has ten maps', G.BASIC_MAPS === 10);
+// ---- stars, endless, daily, saving
+const { makeBot, ADV_PLAN } = await import('./bot.mjs'), run = makeBot(G), O = { random: 8, combo: 20, spells: true };
+ok('every map has a task for the third star', G.MAPS.every((m) => G.GOALS[m.id]));
+{ // each task can be done on Średni by a bot that goes for it
+  const need = { dolina: { cap: 9 }, wulkan: { cap: 10 }, szczyty: { cap: 11 }, nekropolia: { spells: false } }, bad = [];
+  for (const [i, m] of G.MAPS.entries()) {
+    const no = (G.GOALS[m.id].text.match(/bez wieży (.+)/) || [])[1], plan = ADV_PLAN.filter((k) => G.TOWERS[k].name !== no);
+    let done = 0; for (let r = 0; r < 12; r++) { const S = run(i, 'normal', { ...O, plan, avoid: no, ...(need[m.id] || {}) }, 40 + r * 71, { adv: true }); if (S.over === 'win' && G.starsOf(S)[2]) done++; }
+    if (!done) bad.push(m.id); else console.log(`     ${m.id}: ${G.GOALS[m.id].text} (${done}/12)`);
+  }
+  ok(`all tasks are doable${bad.length ? ': not ' + bad : ''}`, !bad.length);
+}
+{ const S = run(3, 'normal', O, 7, { adv: true, endless: true }); ok(`endless ends sooner or later (wave ${S.wave})`, S.over === 'lose' && S.wave > 8 && S.wave < 50); }
+{ G.newGame('normal', 0, { adv: true }); ok('endless: a boss every fourth wave, growing', [13, 14, 15].every((w) => !G.bossOf(w)) && G.bossOf(16).hp < G.bossOf(20).hp && G.bossOf(12).hp < G.bossOf(16).hp && G.waveDef(16).some((q) => q[0] === 'boss')); }
+{ let S; for (let i = 0; i < 30 && !(S && S.over === 'win'); i++) S = run(0, 'easy', O, 3 + i, { adv: true }); ok('a won game can go on', G.playOn(S) && G.startWave(S) && S.wave === 13); }
+{ const a = JSON.stringify(G.dailyFor('2026-12-21')), days = Array.from({ length: 60 }, (_, i) => G.dailyFor(new Date(Date.UTC(2026, 11, 21 + i)).toISOString().slice(0, 10)));
+  ok('daily: same date, same challenge', a === JSON.stringify(G.dailyFor('2026-12-21')) && new Set(days.map((d) => JSON.stringify([d.map, d.muts, d.towers]))).size > 55);
+  ok('daily: five towers, two twists, every map comes up', days.every((d) => d.towers.length === 5 && d.towers.includes('archer') && new Set(d.muts).size === 2) && new Set(days.map((d) => d.map)).size >= 12);
+  const w = days.map((d) => { const S = [1, 2].map((s) => run(d.map, 'normal', O, s * 91, { adv: true, endless: true, daily: d })).sort((x, y) => y.wave - x.wave)[0]; return S.wave - 1; }).sort((x, y) => x - y);
+  ok(`daily: 60 days in a row are playable (waves held: worst ${w[0]}, median ${w[30]}, best ${w[59]})`, w[0] >= 4); }
+{ // stop after wave 6, save, load, and compare with the game that never stopped
+  let same = 0; for (const [m, dly] of [[1], [6], [12], [4, '2026-12-25']]) {
+    const day = dly ? G.dailyFor(dly) : null, o = { adv: true, endless: !!day, daily: day }, mp = day ? day.map : m;
+    const base = run(mp, 'normal', { ...O, waves: 6 }, 77, o); if (base.over) { same++; continue; }
+    const finish = (S) => { G.setMap(S.map, true, S.mut.range); const out = []; for (let i = 0; i < 3 && !S.over; i++) { G.startWave(S); while (S.waveActive && !S.over) { G.step(S, 1 / 60); S.ev.length = 0; } out.push(S.gold, S.lives, S.kills, S.towers.map((t) => t.kills).join()); } return out.join('|'); };
+    base.shots.length = 0; base.falls.length = 0; for (const t of base.towers) { t.tgt = t.tgt2 = null; t.stun = 0; }
+    const copy = G.thaw(JSON.parse(JSON.stringify(G.freeze(base)))), a = finish(base), b = finish(copy); if (a === b) same++; else console.log(a, '\n', b);
+  } ok('a saved game plays out exactly like the original', same === 4); }
+ok('a damaged save is refused', G.thaw({ v: 1, map: 'nope' }) === null && G.thaw({ v: 2 }) === null);
 console.log(fails ? `${fails} FAILED` : 'all good'); process.exit(fails ? 1 : 0);

@@ -68,6 +68,17 @@
   #ov .legend.sp canvas { width: 34px; height: 34px; margin: 0; grid-row: 1 / span 2; }
   #ov .legend.sp small { color: var(--mut); font-weight: 600; font-size: 11.5px; }
   #ov .legend.sp small b { display: inline; font-size: 11.5px; color: var(--acc2); }
+  #ov .maps button[data-st][data-st]::after { content: attr(data-st); position: absolute; left: 0; right: 0; bottom: -1px; text-align: center; font-size: 9px; line-height: 1; letter-spacing: -1px; color: var(--gold); text-shadow: 0 1px 2px #000, 0 0 3px #000; background: none; width: auto; height: auto; top: auto; border-radius: 0; }
+  #ov .mapinfo .task { color: var(--gold); font-weight: 700; }
+  #ov .resume { width: 100%; margin: 6px 0 8px; padding: 11px; border-color: rgba(95, 220, 138, .5); background: rgba(95, 220, 138, .16); }
+  #ov .stars { display: grid; gap: 5px; margin: 0 0 12px; text-align: left; }
+  #ov .stars div { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); color: var(--mut); font-size: 12.5px; }
+  #ov .stars div::before { content: '☆'; font-size: 19px; line-height: 1; }
+  #ov .stars .got { color: var(--txt); background: rgba(255, 209, 102, .12); }
+  #ov .stars .got::before { content: '★'; color: var(--gold); }
+  #ov .kit { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 0 12px; font-size: 11px; color: var(--mut); }
+  #ov .kit canvas { display: block; width: 38px; height: 38px; margin: 0 auto 3px; }
+  #ov .wide { width: 100%; margin: 0 0 8px; padding: 11px; }
   #ov .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 9px; border-radius: 13px; background: rgba(0, 0, 0, .38); border: 1px solid var(--line); }
   #ov .mode button { padding: 8px 6px; border: 0; border-radius: 10px; background: transparent; font-weight: 800; color: var(--mut); }
   #ov .mode button.on { background: linear-gradient(180deg, var(--acc2), var(--acc)); color: #2a1205; }
@@ -266,6 +277,7 @@
     .card canvas { width: 30px; height: 30px; }
     #stage { margin: 8px; }
   }
+  @media (min-aspect-ratio: 5/4) { .spell { flex-direction: column; gap: 3px; padding: 6px 2px 5px; font-size: 11.5px; } .spell img { margin: 0; } #spells { gap: 5px; } }
   @media (min-aspect-ratio: 5/4) and (max-height: 460px) {
     #hud { padding-top: 6px; gap: 4px; }
     .stat { padding: 4px 8px; }
@@ -571,6 +583,36 @@ const ADV_MAPS = {
   jaskinie: { hp: 0.85, w: { shield: 1.5, gargoyle: 0 } }, szczyty: { hp: 1.15, w: { gargoyle: 1.5 } }, cytadela: { hp: 0.85, w: { shaman: 1.3, shield: 1.2 } },
   ruiny: { hp: 0.95, w: { slime: 1.6 } }, wyspy: { hp: 1.1, w: { gargoyle: 2.2, shield: 0.6 } }, serce: { hp: 0.55, w: { shaman: 1.4, slime: 1.2, gargoyle: 0.8 } },
 };
+// third star: one task per map. used = tower types built this game, peak = most towers standing at once
+const without = (k) => ({ text: `obroń mapę bez wieży ${TOWERS[k].name}`, ok: (S) => !S.used.has(k) });
+const atMost = (n) => ({ text: `miej najwyżej ${n} wież naraz`, ok: (S) => S.peak <= n });
+const GOALS = {
+  dolina: atMost(9), kanion: without('rocket'), przelecz: without('frost'), bagna: without('laser'), wulkan: atMost(10),
+  zatoka: without('cannon'), nekropolia: { text: 'rzuć najwyżej 5 czarów', ok: (S) => S.casts <= 5 }, jaskinie: without('tesla'), szczyty: atMost(11),
+  cytadela: { text: 'odkryj co najmniej 5 kombinacji', ok: (S) => S.found.size >= 5 }, ruiny: without('banner'),
+  wyspy: { text: 'miej 3 wieże na poziomie 4', ok: (S) => S.towers.filter((t) => t.level > MAX_LEVEL).length >= 3 }, serce: without('archer'),
+};
+const starsOf = (S) => [true, S.D.lives - S.lives <= 5, GOALS[MAP.id].ok(S)]; // for a won game
+// daily challenge: everything follows from the date, so it is the same for everyone without a server
+const MUTATORS = {
+  fast: { icon: '💨', name: 'Pośpiech', desc: 'wrogowie szybsi o 15%', speed: 1.15 },
+  tough: { icon: '💪', name: 'Twardziele', desc: 'wrogowie mają o 20% więcej życia', hp: 1.2 },
+  plated: { icon: '🛡️', name: 'Blacha', desc: 'wrogowie mają +1 pancerza', armor: 1 },
+  poor: { icon: '🪙', name: 'Pusty skarbiec', desc: '60 złota mniej na start', gold: -60 },
+  haze: { icon: '🌁', name: 'Zamglenie', desc: 'zasięg wież mniejszy o 10%', range: 0.9 },
+  drained: { icon: '🔮', name: 'Słaba magia', desc: 'czary odnawiają się 1,5× dłużej', cd: 1.5 },
+  crowd: { icon: '👥', name: 'Tłum', desc: 'wrogów o 20% więcej', count: 1.2 },
+  brittle: { icon: '💔', name: 'Kruchy zamek', desc: 'tylko 12 żyć', lives: 12 },
+};
+function dailyFor(date) { // date: 'YYYY-MM-DD'
+  let h = 2166136261;
+  for (const ch of 'twierdza' + date) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const draw = (list, n) => { const a = [...list], out = []; while (out.length < n) out.push(a.splice(Math.floor(rnd() * a.length), 1)[0]); return out; };
+  const map = Math.floor(rnd() * MAPS.length), muts = draw(Object.keys(MUTATORS), 2);
+  const heavy = draw(['cannon', 'tesla', 'rocket'], 1), rest = draw(ADV_KEYS.filter((k) => k !== 'archer' && !heavy.includes(k)), 3); // always something against flyers and something against crowds
+  return { date, map, muts, towers: ADV_KEYS.filter((k) => k === 'archer' || heavy.includes(k) || rest.includes(k)) };
+}
 const thin = (n) => Math.max(1, Math.round(n * 0.85));
 function advWaves(M) {
   const w = ADV_MAPS[M.id].w || {};
@@ -579,7 +621,7 @@ function advWaves(M) {
 }
 
 let MAP, COLS, ROWS, WAVES, BOSSES, PATH, PATHS, AIR, CELLS, ROCKS, PADS, FLOOD, LV, ADV = false;
-function setMap(i, adv = false) {
+function setMap(i, adv = false, reach = 1) {
   MAP = MAPS[i] || MAPS[0]; ADV = adv;
   COLS = MAP.cols; ROWS = MAP.rows; WAVES = adv ? advWaves(MAP) : MAP.waves; BOSSES = MAP.bosses;
   PATHS = (MAP.paths || [MAP.path]).map(buildPath); // several entrances: every road ends at the same castle
@@ -591,7 +633,7 @@ function setMap(i, adv = false) {
   FLOOD = MAP.flood ? new Set(MAP.flood.map(key)) : null;
   PADS = MAP.pads ? new Set(MAP.pads.map(key)) : null; // lava maps: towers only on these tiles
   LV = {}; // tower stats on this map (fog shortens every range)
-  const far = (k, l) => ({ ...l, range: l.range * (k === 'banner' ? 1 : MAP.range || 1) });
+  const far = (k, l) => ({ ...l, range: l.range * (k === 'banner' ? 1 : (MAP.range || 1) * reach) });
   for (const k of ADV_KEYS) { LV[k] = TOWERS[k].levels.map((l) => far(k, l)); LV[k].spec = SPECS[k].of.map((l) => far(k, l)); }
   return MAP;
 }
@@ -646,8 +688,17 @@ function pathPos(d, P = PATH) {
 }
 
 function newGame(diff = 'normal', map = 0, opts = {}) {
-  const D = DIFFS[diff] || DIFFS.normal, M = setMap(map, !!opts.adv);
-  return { adv: ADV, spell: { meteor: 0, frost: 0, rage: 0 }, falls: [], births: [], casts: 0, lucky: 0, diff, D, map: MAPS.indexOf(M), gold: D.startGold + M.gold, lives: D.lives, wave: 0, waveActive: false, waveT: 0, queue: [], enemies: [], towers: [], shots: [],
+  const D = DIFFS[diff] || DIFFS.normal, day = opts.daily || null, mut = {};
+  if (day) for (const k of day.muts) Object.assign(mut, MUTATORS[k]);
+  const M = setMap(map, !!opts.adv, mut.range);
+  const S = freshState(diff, D, M);
+  if (!S.adv) return S;
+  S.endless = !!opts.endless; S.daily = day; S.mut = mut;
+  if (day) { S.unlocked = new Set(day.towers); S.gold += 80 + (mut.gold || 0); S.mut.hp = (mut.hp || 1) * 0.85; /* five towers and two twists: a softer start */ if (mut.lives) S.lives = mut.lives; }
+  return S;
+}
+function freshState(diff, D, M) {
+  return { endless: false, daily: null, mut: {}, used: new Set(), peak: 0, adv: ADV, spell: { meteor: 0, frost: 0, rage: 0 }, falls: [], births: [], casts: 0, lucky: 0, diff, D, map: MAPS.indexOf(M), gold: D.startGold + M.gold, lives: D.lives, wave: 0, waveActive: false, waveT: 0, queue: [], enemies: [], towers: [], shots: [],
     ev: [], time: 0, over: null, kills: 0, leaks: 0, earned: 0, uid: 0,
     unlocked: new Set(towerKeys().filter((k) => M.unlockAll || !TOWERS[k].unlock)), found: new Set(), links: [] };
 }
@@ -707,6 +758,7 @@ function build(S, type, c, r) {
   const t = { id: ++S.uid, type, c, r, x: c + 0.5, y: r + 0.5, level: 1, spent: cost, cd: 0.25, angle: 0, recoil: 0, kills: 0, dmg: 0,
     heat: 0, tgt: null, combos: [], m: { ...BASE_MODS }, stun: 0, rage: 0, aura: 0, loot: 0, spec: null, mode: null, pulses: 0 };
   S.towers.push(t);
+  S.used.add(type); S.peak = Math.max(S.peak, S.towers.length);
   refreshCombos(S);
   return t;
 }
@@ -720,6 +772,22 @@ function upgrade(S, t, spec) {
   if (t.type === 'banner') refreshAuras(S);
   return t;
 }
+// a game between waves as plain data, and back (phones like to drop background tabs)
+const KEEP = ['gold', 'lives', 'wave', 'time', 'kills', 'leaks', 'earned', 'uid', 'casts', 'lucky', 'peak', 'endless'];
+const KEEP_T = ['id', 'type', 'c', 'r', 'x', 'y', 'level', 'spec', 'mode', 'spent', 'kills', 'dmg', 'cd', 'angle', 'heat', 'pulses', 'rage'];
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+function freeze(S) {
+  return { v: 1, map: MAPS[S.map].id, diff: S.diff, daily: S.daily && S.daily.date, ...pick(S, KEEP), spell: { ...S.spell }, used: [...S.used], found: [...S.found], unlocked: [...S.unlocked], towers: S.towers.map((t) => pick(t, KEEP_T)) };
+}
+function thaw(o) {
+  const map = MAPS.findIndex((m) => m.id === o.map);
+  if (o.v !== 1 || map < 0 || !DIFFS[o.diff] || !Array.isArray(o.towers) || o.towers.some((t) => !TOWERS[t.type])) return null;
+  const S = newGame(o.diff, map, { adv: true, endless: o.endless, daily: o.daily ? dailyFor(o.daily) : null });
+  Object.assign(S, pick(o, KEEP), { spell: { ...o.spell }, used: new Set(o.used), found: new Set(o.found), unlocked: new Set(o.unlocked) });
+  S.towers = o.towers.map((t) => ({ recoil: 0, tgt: null, combos: [], m: { ...BASE_MODS }, stun: 0, aura: 0, loot: 0, ...t }));
+  refreshCombos(S); S.ev.length = 0;
+  return S;
+}
 function sell(S, t) {
   const v = sellValue(t);
   S.gold += v;
@@ -727,6 +795,7 @@ function sell(S, t) {
   refreshCombos(S);
   return v;
 }
+const many = (S, n) => (S.mut.count ? Math.round(n * S.mut.count) : n);
 const openGates = (w) => (MAP.gates ? Math.min(PATHS.length, 1 + Math.floor((Math.max(1, w) - 1) / MAP.gates)) : PATHS.length);
 const GATE_GOLD = 160; // paid when a portal opens, to put up a defence on the new road
 function roadFor(w, i) { // enemies take turns; a portal that has just opened lets through only every third one
@@ -737,28 +806,47 @@ function roadFor(w, i) { // enemies take turns; a portal that has just opened le
 const tideAt = (w) => !!FLOOD && w > 0 && w % 3 === 0;
 const isFlooded = (S, t) => S.waveActive && tideAt(S.wave) && FLOOD.has(t.r * COLS + t.c);
 function startWave(S) {
-  if (S.waveActive || S.over || S.wave >= WAVES.length) return false;
+  if (S.waveActive || S.over || S.wave >= lastWave(S)) return false;
   S.wave++; S.waveActive = true; S.waveT = 0;
   const q = [];
-  WAVES[S.wave - 1].forEach(([type, count, gap, delay = 0], gi) => {
-    const n = waveCount(S.D, type, count, S.wave), g = gap / Math.sqrt(dmul(S.D.count, S.wave)); // harder: more enemies, packed tighter
+  waveDef(S.wave).forEach(([type, count, gap, delay = 0], gi) => {
+    const n = waveCount(S.D, type, type === 'boss' ? count : many(S, count), S.wave), g = gap / Math.sqrt(dmul(S.D.count, S.wave)); // harder: more enemies, packed tighter
     for (let i = 0; i < n; i++) q.push({ t: delay + i * g, type, p: roadFor(S.wave, gi + i) }); // more roads: enemies take turns
   });
   S.queue = q.sort((a, b) => a.t - b.t);
   if (S.adv && FLOOD) refreshAuras(S);
-  S.ev.push({ type: 'waveStart', wave: S.wave, boss: !!BOSSES[S.wave] });
+  S.ev.push({ type: 'waveStart', wave: S.wave, boss: !!bossOf(S.wave) });
+  return true;
+}
+// after the last wave: waves 9-12 over and over, more of everything each time (hpScale keeps growing on its own)
+function waveDef(w) {
+  if (w <= WAVES.length) return WAVES[w - 1];
+  const k = 1 + 0.07 * (w - WAVES.length);
+  return WAVES[WAVES.length - 4 + ((w - 1) % 4)].map(([type, n, gap, delay = 0]) => [type, type === 'boss' ? n : Math.min(90, Math.round(n * k)), gap / Math.sqrt(k), delay]);
+}
+function bossOf(w) {
+  if (w <= WAVES.length) return BOSSES[w];
+  if (w % 4) return undefined;
+  const B = BOSSES[4 * (1 + ((w / 4 - 1) % 3))], top = BOSSES[12].hp;
+  return { name: B.name, gold: 120, hp: Math.round(top * 0.9 * (hpScale(w) / hpScale(12))) };
+}
+const surge = (w) => (w > WAVES.length ? 1.14 ** (w - WAVES.length) : 1); // endless: health climbs faster than any economy
+const lastWave = (S) => (S.endless ? Infinity : WAVES.length);
+function playOn(S) { // a won Advanced game can go on until the castle falls
+  if (!S.adv || S.over !== 'win') return false;
+  S.over = null; S.endless = true;
   return true;
 }
 function waveGroups(S, w) {
   const m = new Map();
-  for (const [type, count] of WAVES[w - 1] || []) m.set(type, (m.get(type) || 0) + waveCount(S.D, type, count, w));
-  return [...m].map(([type, count]) => ({ type, count, name: type === 'boss' ? BOSSES[w].name : ENEMIES[type].name }));
+  for (const [type, count] of (w <= lastWave(S) && waveDef(w)) || []) m.set(type, (m.get(type) || 0) + waveCount(S.D, type, type === 'boss' ? count : many(S, count), w));
+  return [...m].map(([type, count]) => ({ type, count, name: type === 'boss' ? bossOf(w).name : ENEMIES[type].name }));
 }
 const mapHp = () => (ADV ? ADV_MAPS[MAP.id].hp : MAP.hp);
 const bossHp = () => (ADV ? ADV_MAPS[MAP.id].hp / MAP.hp : 1);
 const roadOf = (e) => (e.air ? AIR : PATHS)[e.pi];
 function spawn(S, type, pi = 0) {
-  const D = ENEMIES[type], B = type === 'boss' ? BOSSES[S.wave] : null, P = (D.air ? AIR : PATHS)[pi];
+  const D = ENEMIES[type], B = type === 'boss' ? bossOf(S.wave) : null, P = (D.air ? AIR : PATHS)[pi];
   const X = S.D, w = S.wave, hp = Math.round(B ? B.hp * bossHp() * dmul(X.boss, w, 0.5) : D.hp * hpScale(w + MAP.hpw) * mapHp() * dmul(X.hp, w));
   const p = pathPos(0, P);
   const e = { id: ++S.uid, type, pi, left: P.len, name: B ? B.name : D.name, hp, maxHp: hp, speed: D.speed * dmul(X.speed, w) * (MAP.speed || 1),
@@ -766,6 +854,9 @@ function spawn(S, type, pi = 0) {
     gold: Math.max(1, Math.round((B ? B.gold : D.gold) * X.gold)),
     r: D.r, slowRes: D.slowRes || 0, boss: !!B, d: 0, slow: 0, slowT: 0, incoming: 0, flash: 0, x: p.x, y: p.y, dx: p.dx, dy: p.dy, dead: false };
   if (S.adv) {
+    if (S.mut.hp || w > WAVES.length) e.hp = e.maxHp = Math.round(e.hp * (S.mut.hp || 1) * surge(w));
+    if (S.mut.speed) e.speed *= S.mut.speed;
+    if (S.mut.armor) e.armor += S.mut.armor;
     Object.assign(e, { air: !!D.air, block: D.block || 0, split: D.split || 0, heal: D.heal || 0, healT: 1.5, stunT: 0, chargeT: 0, diveT: 0, shield: 0, shieldT: 0, fury: false });
     if (e.air) e.speed = Math.min(e.speed, P.len / 11); // short hops still leave time to shoot them down
     if (B) Object.assign(e, { sk: BOSS_SKILLS[B.name] || [], ski: 0, skT: 5, cast: null });
@@ -887,12 +978,13 @@ function laserStep(S, t, st, dt) {
 }
 
 // ---------- Advanced: spells and boss skills ----------
+const spellCd = (S, k) => SPELLS[k].cd * (S.mut.cd || 1);
 function castSpell(S, k, x = 0, y = 0) {
   const P = SPELLS[k];
   if (!S.adv || S.over || !S.waveActive) return 'idle';
   if (S.spell[k] > 0) return 'cooldown';
   if (k === 'rage' && !S.towers.some((t) => Math.hypot(t.x - x, t.y - y) <= P.r)) return 'empty';
-  S.spell[k] = P.cd; S.casts++;
+  S.spell[k] = spellCd(S, k); S.casts++;
   if (k === 'meteor') S.falls.push({ x, y, t: P.fall });
   else if (k === 'frost') for (const e of S.enemies) {
     if (e.dead || !visible(e)) continue;
@@ -1079,11 +1171,11 @@ function step(S, dt) {
   if (S.waveActive && !S.queue.length && !S.enemies.length) {
     S.waveActive = false;
     if (S.adv && FLOOD) refreshAuras(S);
-    const last = S.wave >= WAVES.length, bonus = last ? 0 : Math.round(waveBonus(S.wave) * S.D.gold);
+    const last = S.wave >= lastWave(S), bonus = last ? 0 : Math.round(waveBonus(S.wave) * S.D.gold);
     S.gold += bonus; S.earned += bonus;
     S.ev.push({ type: 'waveEnd', wave: S.wave, bonus });
     if (MAP.gates && !last && openGates(S.wave + 1) > openGates(S.wave)) { S.gold += GATE_GOLD; S.earned += GATE_GOLD; }
-    for (const k of towerKeys()) if (TOWERS[k].unlock === S.wave && !S.unlocked.has(k)) { S.unlocked.add(k); S.ev.push({ type: 'unlock', k }); }
+    if (!S.daily) for (const k of towerKeys()) if (TOWERS[k].unlock === S.wave && !S.unlocked.has(k)) { S.unlocked.add(k); S.ev.push({ type: 'unlock', k }); }
     if (last) { S.over = 'win'; S.ev.push({ type: 'win' }); }
   }
 }
@@ -1172,6 +1264,15 @@ const wonTags = (md = mode) => store.get(md === 'adv' ? 'adv.won' : 'won', []).m
 const mapCount = (md = mode) => (md === 'adv' ? MAPS.length : BASIC_MAPS);
 const openIn = (md) => Math.min(mapCount(md) - 1, Math.max(store.get(md === 'adv' ? 'adv.maps' : 'maps', 0) | 0, 0, ...wonTags(md).map((w) => MAPS.findIndex((m) => w.startsWith(m.id + ':')) + 1)));
 const mapsOpen = () => (mode === 'adv' ? Math.max(openIn('adv'), openIn('basic')) : openIn('basic'));
+const starBits = (id) => store.get('adv.stars', {})[id] || [false, false, false];
+const starText = (id) => { const n = starBits(id).filter(Boolean).length; return n ? '★'.repeat(n) : ''; };
+const today = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+const plDate = (d) => d.split('-').reverse().join('.');
+function record(k, id, waves) { // best number of waves held; returns the record before this game
+  const all = store.get(k, {}), old = all[id] || 0;
+  if (waves > old) { all[id] = waves; store.set(k, Object.fromEntries(Object.entries(all).slice(-60))); }
+  return old;
+}
 let mapSel = Math.min(store.get('map', 0) | 0, mapsOpen());
 loadArt([...BASE_ART, ...(mode === 'adv' ? ADV_ART : []), ...mapArt(0), ...mapArt(mapSel)]);
 const newCards = new Set();
@@ -1843,13 +1944,13 @@ function draw(time) {
     V.tide = (V.tide || 0) + ((up ? 1 : soon ? 0.35 : 0) - (V.tide || 0)) * 0.05;
     for (const k of FLOOD) {
       const c = k % COLS, r = (k / COLS) | 0, w = Math.sin(time * 1.7 + c * 1.3 + r * 0.9);
-      ctx.fillStyle = `rgba(40,150,200,${0.13 + 0.45 * V.tide + 0.04 * w})`; rr(ctx, c * s + 1, r * s + 1, s - 2, s - 2, s * 0.14); ctx.fill();
-      ctx.strokeStyle = `rgba(150,230,255,${0.35 + 0.4 * V.tide})`; ctx.lineWidth = Math.max(1, s * 0.03); ctx.stroke();
-      if (V.tide > 0.2) { ctx.strokeStyle = `rgba(230,250,255,${0.6 * V.tide})`; for (const o of [0.35, 0.65]) { ctx.beginPath(); for (let i = 0; i <= 8; i++) { const q = i / 8; ctx.lineTo((c + 0.12 + q * 0.76) * s, (r + o + Math.sin(q * 9 + time * 2.4 + c) * 0.035) * s); } ctx.stroke(); } }
+      ctx.fillStyle = `rgba(20,110,190,${0.32 + 0.3 * V.tide + 0.04 * w})`; rr(ctx, c * s + 1, r * s + 1, s - 2, s - 2, s * 0.14); ctx.fill();
+      ctx.strokeStyle = `rgba(150,230,255,${0.75 + 0.2 * V.tide})`; ctx.lineWidth = Math.max(1, s * 0.035); ctx.stroke();
+      { ctx.strokeStyle = `rgba(230,250,255,${0.4 + 0.4 * V.tide})`; for (const o of V.tide > 0.2 ? [0.35, 0.65] : [0.5]) { ctx.beginPath(); for (let i = 0; i <= 8; i++) { const q = i / 8; ctx.lineTo((c + 0.12 + q * 0.76) * s, (r + o + Math.sin(q * 9 + time * 2.4 + c) * 0.035) * s); } ctx.stroke(); } }
     }
   }
   for (const r of FX.scars) glow(ctx, r.x * s, r.y * s, r.r * s, '20,12,8', 0.55 * (1 - r.t / r.life));
-  if (S.adv && !S.over && (S.waveActive ? S.queue.some((q) => ENEMIES[q.type].air) : S.wave < WAVES.length && WAVES[S.wave].some((q) => ENEMIES[q[0]].air))) for (const P of AIR.slice(0, openGates(S.waveActive ? S.wave : S.wave + 1))) { // where the flyers will go
+  if (S.adv && !S.over && (S.waveActive ? S.queue.some((q) => ENEMIES[q.type].air) : S.wave < lastWave(S) && waveDef(S.wave + 1).some((q) => ENEMIES[q[0]].air))) for (const P of AIR.slice(0, openGates(S.waveActive ? S.wave : S.wave + 1))) { // where the flyers will go
     const [a, b] = P.pts;
     ctx.setLineDash([s * 0.16, s * 0.2]); ctx.lineDashOffset = -time * s * 0.6; ctx.strokeStyle = 'rgba(255,120,125,.6)'; ctx.lineWidth = Math.max(1.5, s * 0.05);
     ctx.beginPath(); ctx.moveTo(a.x * s, a.y * s); ctx.lineTo(b.x * s, b.y * s); ctx.stroke(); ctx.setLineDash([]);
@@ -2083,7 +2184,7 @@ function handleEvents() {
       case 'boss': sfx.boss(); FX.shake = Math.max(FX.shake, 0.5); break;
       case 'waveEnd':
         sfx.coin();
-        if (ev.wave < WAVES.length) toast(`Fala ${ev.wave} odparta · premia +${ev.bonus} 🪙`);
+        if (ev.wave < lastWave(S)) toast(`Fala ${ev.wave} odparta · premia +${ev.bonus} 🪙`);
         if (MAP.gates && openGates(ev.wave + 1) > openGates(ev.wave)) setTimeout(() => { sfx.boss(); FX.shake = 0.8; banner('Otwiera się nowy portal!', true); toast(`🕳️ Wrogowie pójdą też nową drogą · dostajesz ${GATE_GOLD} 🪙 na obronę`); }, 900);
         else if (tideAt(ev.wave + 1)) setTimeout(() => toast('🌊 Nadchodzi przypływ: w następnej fali niebieskie pola nie strzelają'), 900);
         break;
@@ -2176,10 +2277,13 @@ function updateSpells() { // every frame: cooldowns move smoothly
     if (el.was && !cd) { el.b.classList.remove('ready'); void el.b.offsetWidth; el.b.classList.add('ready'); }
     el.was = cd;
     el.b.classList.toggle('cd', cd); el.b.classList.toggle('on', aim === k);
-    el.bar.style.transform = `scaleX(${left / SPELLS[k].cd})`;
+    el.bar.style.transform = `scaleX(${left / spellCd(S, k)})`;
     const label = cd ? `${sec} s` : SPELLS[k].name;
     if (el.txt.textContent !== label) el.txt.textContent = label;
   }
+}
+function saveGame() { // Advanced, between waves: closing the tab does not lose the game
+  if (S.adv && playing && !S.over && !S.waveActive && (S.towers.length || S.wave)) store.set('adv.save', freeze(S));
 }
 let hudKey = '';
 function updateHud() {
@@ -2191,20 +2295,21 @@ function updateHud() {
     S.enemies.length + S.queue.length, sellArm, touchMode, S.unlocked.size, S.links.length, newCards.size, ghostHint, comboTiles > 0, S.diff].join('|');
   if (key === hudKey) return;
   hudKey = key;
+  saveGame();
   $('gold').textContent = S.gold;
   $('lives').textContent = S.lives;
   $('slives').classList.toggle('low', S.lives <= 5 && S.lives > 0);
-  $('wave').textContent = `${S.wave}/${WAVES.length}`;
-  $('dico').textContent = S.D.icon;
+  $('wave').textContent = S.endless ? `${S.wave}/∞` : `${S.wave}/${WAVES.length}`;
+  $('dico').textContent = S.daily ? '📅' : S.endless ? '♾️' : S.D.icon;
   $('dico').parentElement.title = `${MAPS[S.map].name} · poziom: ${S.D.name} · fala ${S.wave}/${WAVES.length}`;
   $('speed').textContent = `${speed}×`;
   $('speed').classList.toggle('fast', speed > 1);
   $('snd').textContent = muted ? '🔇' : '🔊';
   const sw = $('startw');
-  sw.disabled = S.waveActive || !!S.over || S.wave >= WAVES.length;
-  sw.textContent = S.waveActive ? `Fala ${S.wave} trwa…` : S.wave >= WAVES.length ? 'Koniec' : `▶ Start fali ${S.wave + 1}`;
+  sw.disabled = S.waveActive || !!S.over || S.wave >= lastWave(S);
+  sw.textContent = S.waveActive ? `Fala ${S.wave} trwa…` : S.wave >= lastWave(S) ? 'Koniec' : `▶ Start fali ${S.wave + 1}`;
   $('next').replaceChildren(...(S.waveActive ? ['Pozostało wrogów: ', h('b', null, S.enemies.length + S.queue.length)]
-    : S.wave < WAVES.length ? [S.adv ? '' : 'Następna: ', ...summary(S.wave + 1)] : []));
+    : S.wave < lastWave(S) ? [S.adv ? '' : 'Następna: ', ...summary(S.wave + 1)] : []));
   const how = touchMode ? 'Stuknij pole: podgląd zasięgu · stuknij jeszcze raz: postaw' : 'Kliknij pole przy drodze · PPM lub Esc: anuluj';
   $('hint').textContent = aim ? `${SPELLS[aim].icon} ${SPELLS[aim].name}: ${touchMode ? 'stuknij' : 'kliknij'} miejsce na planszy` : buildType && S.adv && innerWidth <= 560 && !ghostHint ? `${TOWERS[buildType].name} · ${TOWERS[buildType].role} · ${buildType === 'banner' ? 'postaw między wieżami' : `🔗 ${partnersOf(buildType).join(', ')}`}` : buildType
     ? ghostHint || (S.towers.length < 2 ? how : `🔗 Łączy się z: ${partnersOf(buildType).join(' · ')}${comboTiles ? ' — kolorowe pola dają kombinację' : ''}`)
@@ -2217,7 +2322,7 @@ function updateHud() {
     el.classList.toggle('lock', lock);
     el.classList.toggle('new', newCards.has(k));
     el.classList.toggle('poor', !lock && S.gold < TOWERS[k].cost);
-    el.querySelector('.cc').textContent = lock ? (S.adv && innerWidth <= 560 ? `🔒 f. ${TOWERS[k].unlock + 1}` : `🔒 fala ${TOWERS[k].unlock + 1}`) : `🪙 ${TOWERS[k].cost}`;
+    el.querySelector('.cc').textContent = lock ? (S.daily ? '🔒' : S.adv && innerWidth <= 560 ? `🔒 f. ${TOWERS[k].unlock + 1}` : `🔒 fala ${TOWERS[k].unlock + 1}`) : `🪙 ${TOWERS[k].cost}`;
   }
   $('dock').classList.toggle('sel', !!selected);
   $('panel').classList.toggle('show', !!selected);
@@ -2262,7 +2367,7 @@ function paintIcon(c, type, lvl, size, spec = null) {
 // ---------- actions ----------
 function setBuild(type) { buildType = type; pending = null; if (type) { select(null); aim = null; } }
 function pickCard(k) {
-  if (!S.unlocked.has(k)) { sfx.err(); toast(`🔒 ${TOWERS[k].name} — odblokujesz po fali ${TOWERS[k].unlock}`); return; }
+  if (!S.unlocked.has(k)) { sfx.err(); toast(S.daily ? `🔒 ${TOWERS[k].name} — dziś poza zestawem` : `🔒 ${TOWERS[k].name} — odblokujesz po fali ${TOWERS[k].unlock}`); return; }
   newCards.delete(k);
   setBuild(buildType === k ? null : k);
 }
@@ -2340,7 +2445,7 @@ function keyArt(M) { // the overlay's backdrop is the map's own painting
 }
 function openOv(kind, ...kids) {
   const ov = $('ov');
-  $('ovbox').replaceChildren(...kids); $('ovbox').scrollTop = 0;
+  $('ovbox').replaceChildren(...kids.filter((k) => k != null)); $('ovbox').scrollTop = 0;
   ov.className = 'show ' + kind; keyArt(MAPS[kind === 'intro' || !playing ? mapSel : S.map]);
   ovOpen = true; ovKind = kind;
 }
@@ -2366,13 +2471,17 @@ function modePicker() {
   };
   return h('div', { class: 'mode' }, mk('basic', 'Basic'), mk('adv', '✨ Advanced'));
 }
+const best = (id) => store.get('adv.endless', {})[`${id}:${diff}`] || 0;
 function mapPicker() {
   const top = mapsOpen(), won = wonTags(), M = MAPS[mapSel];
-  const info = h('div', { class: 'mapinfo' }, h('b', null, `${M.icon} ${M.name}`, h('small', null, `mapa ${mapSel + 1} z ${mapCount()}`)), h('span', null, M.blurb));
+  const info = h('div', { class: 'mapinfo' }, h('b', null, `${M.icon} ${M.name}`, h('small', null, `mapa ${mapSel + 1} z ${mapCount()}`)), h('span', null, M.blurb),
+    mode === 'adv' ? h('span', { class: 'task' }, `${starText(M.id).padEnd(3, '☆')} zadanie: ${GOALS[M.id].text}`) : null,
+    mode === 'adv' && best(M.id) ? h('span', null, `♾️ rekord: ${best(M.id)} ${plural(best(M.id), 'fala', 'fale', 'fal')} (${DIFFS[diff].name})`) : null);
   const chips = MAPS.slice(0, mapCount()).map((m, i) => {
     const open = i <= top, done = won.some((w) => w.startsWith(m.id + ':'));
     const b = h('button', { class: `${open ? '' : 'lock'}${done ? ' won' : ''}${i === mapSel ? ' on' : ''}`, title: open ? m.name : 'Mapa zablokowana',
       'aria-label': `Mapa ${i + 1}: ${m.name}${open ? '' : ' (zablokowana)'}${done ? ' (obroniona)' : ''}` }, m.icon);
+    if (mode === 'adv' && starText(m.id)) b.dataset.st = starText(m.id);
     b.onclick = () => {
       if (!open) { info.replaceChildren(h('b', null, `🔒 Mapa ${i + 1}`), h('span', null, `Odblokujesz ją, gdy obronisz mapę „${MAPS[i - 1].name}”.`)); return; }
       mapSel = i; store.set('map', i); loadArt(mapArt(i)); showIntro();
@@ -2387,13 +2496,19 @@ function showIntro() {
   const how = h('button', { class: 'btn side', id: 'howto', title: 'Zasady, wieże i kombinacje (H)' }, '📖 Jak grać');
   how.onclick = () => showGuide('rules', showIntro);
   playing = false;
+  const saved = mode === 'adv' ? store.get('adv.save', null) : null, sm = saved && MAPS.find((m) => m.id === saved.map), daily = h('button', { class: 'btn side', id: 'daily' }, '📅 Dzienne');
+  daily.onclick = showDaily;
+  const res = sm ? h('button', { class: 'btn resume', id: 'resume' }, `▶ Wznów: ${saved.daily ? '📅 ' : ''}${sm.icon} ${sm.name} · fala ${saved.wave + 1}`) : null;
+  if (res) res.onclick = () => { const o = thaw(saved); if (!o) { store.set('adv.save', null); showIntro(); return; } sfx.init(); if (!o.daily) { mapSel = o.map; diff = o.diff; } begin(o); };
+  if (mode === 'adv') how.textContent = '📖';
   openOv('intro',
     h('div', { class: 'brand' }, h('h1', null, 'Twierdza', h('span', { class: 'hd' }, 'HD'))),
-    h('p', { class: 'sub' }, mode === 'adv' ? 'Czary, bossowie z mocami i nowi wrogowie' : 'Obroń zamek przed hordą · 12 fal na mapę'),
+    mode === 'adv' ? null : h('p', { class: 'sub' }, 'Obroń zamek przed hordą · 12 fal na mapę'),
     modePicker(),
     ...mapPicker(),
     ...diffPicker(),
-    h('div', { class: 'foot row' }, how, play));
+    res,
+    h('div', { class: 'foot row' }, how, mode === 'adv' ? daily : null, play));
 }
 
 // ---------- guide: rules, towers and combos in one place, reachable from the menu and mid-game ----------
@@ -2406,7 +2521,7 @@ function guideBody(tab) {
       h('li', null, 'Wybierz wieżę na dole i postaw ją obok drogi. Stuknij wieżę, by ją ulepszyć (do poziomu 3) albo sprzedać (zwrot 70%).'),
       h('li', null, 'Na pierwszej mapie co dwie fale dostajesz nową broń: Teslę, Laser i Rakiety.'),
       h('li', null, 'Wieże stojące obok siebie (po skosie też) tworzą kombinacje — zakładka 🔗.'),
-      h('li', null, `Obroń mapę przez 12 fal, a odblokujesz następną. Map jest ${mapCount()}: każda ma inny układ drogi i nowych bossów, a od trzeciej — własną zasadę (lód, mgła, platformy na lawie, kilka wejść…).`),
+      h('li', null, `${mode === 'adv' ? 'Za każdą mapę są 3 gwiazdki, a po wygranej możesz grać dalej bez końca. ' : ''}Obroń mapę przez 12 fal, a odblokujesz następną. Map jest ${mapCount()}: każda ma inny układ drogi i nowych bossów, a od trzeciej — własną zasadę (lód, mgła, platformy na lawie, kilka wejść…).`),
       h('li', null, 'Przycisk 1×/2×/4× przyspiesza grę, gdy wiesz, co się dzieje.')),
     h('p', { class: 'keys' }, 'Skróty: 1–6 — wieże · Spacja — fala · F — tempo · U / S — ulepsz / sprzedaj · K — kombinacje · H — poradnik · Esc — anuluj')];
   if (tab === 'towers' && (playing ? S.adv : mode === 'adv')) return [h('p', { class: 'sub' }, 'Na poziomie 4 wybierasz jedną z dwóch specjalizacji. 🎯 w panelu wieży zmienia cel.'),
@@ -2443,7 +2558,41 @@ function showGuide(tab, back) {
 }
 function closeGuide() { if (guideBack) guideBack(); else closeOv(); }
 
+function showDaily() {
+  const d = dailyFor(today()), M = MAPS[d.map], top = store.get('adv.daily', {})[d.date] || 0;
+  loadArt([...ADV_ART, ...mapArt(d.map)]);
+  const back = h('button', { class: 'btn side' }, 'Wróć'), go = h('button', { class: 'btn primary big' }, top ? 'Popraw wynik' : 'Graj');
+  back.onclick = showIntro; go.onclick = () => { sfx.init(); startDaily(); };
+  playing = false;
+  openOv('daily', h('h1', null, '📅 Wyzwanie dnia'), h('p', { class: 'sub' }, `${plDate(d.date)} · dla wszystkich takie samo · ile fal wytrzymasz?`),
+    h('div', { class: 'mapinfo' }, h('b', null, `${M.icon} ${M.name}`), h('span', null, M.blurb)),
+    h('div', { class: 'al' }, h('h3', null, 'Utrudnienia'), d.muts.map((k) => h('div', null, h('em', null, MUTATORS[k].icon), h('span', null, h('b', null, MUTATORS[k].name), MUTATORS[k].desc))), h('h3', null, 'Dzisiejszy zestaw wież')),
+    h('div', { class: 'kit' }, d.towers.map((k) => h('div', null, iconCanvas(k, 38), TOWERS[k].name))),
+    top ? h('p', { class: 'sub' }, `🏅 Twój dzisiejszy rekord: ${top} ${plural(top, 'fala', 'fale', 'fal')}`) : null,
+    h('div', { class: 'foot row' }, back, go));
+  keyArt(M);
+}
+async function shareResult(text, btn) {
+  const url = location.origin + location.pathname, full = `${text}\n${url}`;
+  try {
+    if (navigator.share && matchMedia('(hover: none)').matches) { await navigator.share({ text: full }); return; }
+    await navigator.clipboard.writeText(full); btn.textContent = '✓ Skopiowano wynik';
+  } catch (e) { if (e.name !== 'AbortError') btn.textContent = 'Nie udało się skopiować'; }
+}
+function showRun() { // the castle fell in endless or daily: what counts is how many waves it held
+  const M = MAPS[S.map], held = Math.max(0, S.wave - 1), d = S.daily, old = d ? record('adv.daily', d.date, held) : record('adv.endless', `${M.id}:${S.diff}`, held), fresh = held > old;
+  const w = `${held} ${plural(held, 'fala', 'fale', 'fal')}`, share = h('button', { class: 'btn wide' }, '📤 Udostępnij wynik'), again = h('button', { class: 'btn primary big', id: 'again' }, 'Jeszcze raz'), menu = h('button', { class: 'btn side' }, 'Menu');
+  const title = d ? `📅 Wyzwanie ${plDate(d.date)}` : `♾️ Tryb nieskończony · ${S.D.name}`;
+  share.onclick = () => shareResult(`🏰 Twierdza HD\n${title}\n${M.icon} ${M.name}: ${w}${d ? ` ${d.muts.map((k) => MUTATORS[k].icon).join('')}` : ''}`, share);
+  mapSel = d ? mapSel : S.map;
+  again.onclick = d ? () => startDaily(d.date) : restart; menu.onclick = showIntro;
+  openOv('end', h('h1', null, fresh ? `🏅 Rekord: ${w}!` : `Odparte: ${w}`), h('p', { class: 'sub' }, `${title} · ${M.icon} ${M.name}`),
+    h('div', { class: 'res' }, h('div', null, h('b', null, held), 'odpartych fal'), h('div', null, h('b', null, S.kills), 'pokonanych'), h('div', null, h('b', null, Math.max(old, held)), 'rekord')),
+    share, h('div', { class: 'foot row' }, menu, again));
+}
 function showEnd(win) {
+  if (S.adv) store.set('adv.save', null);
+  if (S.endless) { showRun(); return; }
   const D = S.D, M = MAPS[S.map], next = win && S.map + 1 < mapCount() ? MAPS[S.map + 1] : null;
   if (win) { // remember the win; the next map is the suggested next step, the difficulty stays as it is
     const won = wonTags(), tag = `${M.id}:${S.diff}`;
@@ -2460,6 +2609,14 @@ function showEnd(win) {
     h('div', { class: 'res' }, h('div', null, h('b', null, S.lives), plural(S.lives, 'życie', 'życia', 'żyć')), h('div', null, h('b', null, S.kills), 'pokonanych'),
       h('div', null, h('b', null, S.towers.length), plural(S.towers.length, 'wieża', 'wieże', 'wież'))),
     h('p', { class: 'sub' }, `Odkryte kombinacje: ${S.found.size}/${comboList().length}`)];
+  if (win && S.adv) {
+    const now = starsOf(S), all = store.get('adv.stars', {}), had = starBits(M.id);
+    all[M.id] = now.map((x, i) => x || had[i]); store.set('adv.stars', all);
+    kids[3] = h('div', { class: 'stars' }, ['obroniona mapa', 'strata najwyżej 5 żyć', GOALS[M.id].text].map((t, i) => h('div', { class: all[M.id][i] ? 'got' : '' }, t)));
+    const on = h('button', { class: 'btn wide', id: 'endless' }, `♾️ Graj dalej na tej mapie${best(M.id) ? ` · rekord ${best(M.id)}` : ''}`);
+    on.onclick = () => { if (!playOn(S)) return; closeOv(); toast('♾️ Fale nie mają końca. Boss co cztery fale!'); };
+    kids.push(on);
+  }
   if (next) {
     const go = h('button', { class: 'btn primary big', id: 'again' }, 'Następna mapa ›');
     go.onclick = () => { mapSel = S.map + 1; store.set('map', mapSel); restart(); };
@@ -2476,9 +2633,11 @@ function showEnd(win) {
   openOv('end', ...kids);
   if (next) { keyArt(next); loadArt(mapArt(S.map + 1)); } // the backdrop already shows where you are heading
 }
-function restart() {
-  loadArt(mapArt(mapSel));
-  S = newGame(diff, mapSel, { adv: mode === 'adv' });
+function restart() { begin(newGame(diff, mapSel, { adv: mode === 'adv' })); }
+function startDaily(date = today()) { const d = dailyFor(date); begin(newGame('normal', d.map, { adv: true, endless: true, daily: d })); }
+function begin(game) {
+  loadArt([...(game.adv ? ADV_ART : []), ...mapArt(game.map)]);
+  S = game;
   renderCards();
   resize();
   buildType = null; selected = null; pending = null; sellArm = false; aim = null;
@@ -2489,6 +2648,7 @@ function restart() {
   playing = true;
   if (MAP.rule) toast(`${MAP.icon} ${MAP.rule}`);
 }
+addEventListener('pagehide', () => saveGame());
 
 // ---------- input ----------
 cv.addEventListener('pointermove', (e) => {
@@ -2587,7 +2747,7 @@ window.td = {
   get S() { return S; }, V, FX, TOWERS, WAVES, PATH, COMBOS,
   step(n = 60) { for (let i = 0; i < n; i++) { step(S, DT); handleEvents(); updateFx(DT); } },
   build: (type, c, r) => build(S, type, c, r), upgrade: (t, i) => upgrade(S, t, i), sell: (t) => sell(S, t), wave: () => startWave(S),
-  play() { const b = $('play'); if (b) b.click(); }, restart, setDiff(k) { diff = k; }, cast: (k, x, y) => castSpell(S, k, x, y), spawn: (t, pi) => spawn(S, t, pi), setMap(i) { mapSel = i; }, MAPS, get PATHS() { return PATHS; },
+  play() { const b = $('play'); if (b) b.click(); }, restart, setDiff(k) { diff = k; }, daily: dailyFor, startDaily, freeze: () => freeze(S), cast: (k, x, y) => castSpell(S, k, x, y), spawn: (t, pi) => spawn(S, t, pi), setMap(i) { mapSel = i; }, MAPS, get PATHS() { return PATHS; },
   win() { S.over = 'win'; S.ev.push({ type: 'win' }); },
 };
 </script>
