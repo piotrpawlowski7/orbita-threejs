@@ -1,0 +1,25 @@
+#!/bin/sh
+# ship.sh <message-file>: checks, commit, push, wait for GitHub Pages, then check every asset live
+set -e
+cd "$(dirname "$0")/../.."
+node tools/twierdza-sim/golden.mjs
+node tools/twierdza-sim/skills.mjs | tail -1
+git diff --quiet HEAD -- twierdza/ && echo "classic untouched"
+rm -rf .playwright-mcp
+git add index.html twierdza-hd tools
+git commit -q -F "$1"
+git push -q origin main
+sha=$(git rev-parse HEAD | cut -c1-7)
+for i in $(seq 1 40); do
+  s=$(gh api repos/piotrpawlowski7/orbita-threejs/pages/builds/latest --jq '.status+" "+.commit[0:7]')
+  [ "$s" = "built $sha" ] && break
+  sleep 10
+done
+echo "$s"
+B=https://piotrpawlowski7.github.io/orbita-threejs/twierdza-hd
+bad=0; n=0
+for f in $(git ls-files twierdza-hd/assets | grep webp | sed 's#twierdza-hd/##'); do
+  n=$((n+1)); c=$(curl -s -o /dev/null -w '%{http_code}' "$B/$f"); [ "$c" = 200 ] || { bad=$((bad+1)); echo "$c $f"; }
+done
+echo "$n assets, $bad bad"
+curl -s "$B/" | cmp - twierdza-hd/index.html && echo "live page = local page"
