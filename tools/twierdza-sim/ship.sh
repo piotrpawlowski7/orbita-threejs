@@ -3,7 +3,8 @@
 set -e
 cd "$(dirname "$0")/../.."
 node tools/twierdza-sim/golden.mjs
-node tools/twierdza-sim/skills.mjs | tail -1
+log=$(mktemp); node tools/twierdza-sim/skills.mjs > "$log" 2>&1 || { tail -20 "$log"; echo 'RULE TESTS FAILED: nothing was published'; exit 1; }
+tail -1 "$log"
 git diff --quiet HEAD -- twierdza/ && echo "classic untouched"
 rm -rf .playwright-mcp
 git add index.html twierdza-hd tools

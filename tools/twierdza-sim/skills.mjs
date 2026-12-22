@@ -128,6 +128,6 @@ const AR = G.MAPS.findIndex((m) => m.id === 'arena');
 { for (const [n, map, o] of [['cards', 2, { adv: true, cards: 9 }], ['marathon', AR, { adv: true, arena: 9 }]]) {
     const base = run(map, 'normal', { ...O, waves: 5 }, 77, o); if (base.cards) G.takeCard(base, 0);
     base.shots.length = 0; base.falls.length = 0; for (const t of base.towers) { t.tgt = t.tgt2 = null; t.stun = 0; }
-    const save = JSON.parse(JSON.stringify(G.freeze(base))), out = []; for (let k = 0; k < 2; k++) { const S = G.thaw(save), r = []; for (let i = 0; i < 3 && !S.over; i++) { G.startWave(S); while (S.waveActive && !S.over) { G.step(S, 1 / 60); S.ev.length = 0; } r.push(S.gold, S.lives, S.kills, S.cards && S.cards.offer.join()); if (S.cards) G.takeCard(S, 0); } out.push(r.join('|')); }
+    const save = JSON.parse(JSON.stringify(G.freeze(base))), out = []; for (let k = 0; k < 2; k++) { const S = G.thaw(save), r = []; for (let i = 0; i < 3 && !S.over; i++) { G.startWave(S); while (S.waveActive && !S.over) { G.step(S, 1 / 60); S.ev.length = 0; } r.push(S.gold, S.lives, S.kills, S.cards && S.cards.offer && S.cards.offer.join()); if (S.cards && S.cards.offer) G.takeCard(S, 0); } /* a lost game deals no cards */ out.push(r.join('|')); }
     ok(`${n}: a saved game continues the same way every time`, out[0] === out[1] && out[0].length > 10); } }
 console.log(fails ? `${fails} FAILED` : 'all good'); process.exit(fails ? 1 : 0);
