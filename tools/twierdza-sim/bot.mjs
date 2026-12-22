@@ -78,9 +78,13 @@ export function makeBot(G) {
   return function run(map, diff, o = {}, sd = 1, opts = {}) {
     seed = sd;
     const S = G.newGame(diff, map, opts); S.gold += o.bonus || 0;
-    const spots = spotsFor(map, S.adv), last = o.waves || (opts.endless ? 60 : G.G_().WAVES.length);
+    const spots = spotsFor(map, S.adv), last = o.waves || (S.endless ? 60 : G.G_().WAVES.length);
     let acc = 0;
     while (S.wave < last && !S.over) {
+      if (S.cards && S.cards.offer) { // a fair player likes rare cards, and the card under test if there is one
+        const f = S.cards.offer, rank = (id) => (id === o.card ? 99 : id === o.never ? -9 : { common: 1, rare: 2, epic: 3 }[G.CARDS[id].r]) + rnd();
+        G.takeCard(S, f.indexOf([...f].sort((a, b) => rank(b) - rank(a))[0]));
+      }
       spend(S, o);
       if (!G.startWave(S)) break;
       let guard = 0;

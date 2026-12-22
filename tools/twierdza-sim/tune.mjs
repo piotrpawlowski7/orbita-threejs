@@ -8,7 +8,7 @@ import { makeBot } from './bot.mjs';
 const dir = mkdtempSync(join(tmpdir(), 'td-')), here = new URL('.', import.meta.url).pathname;
 execFileSync('node', [here + 'extract.mjs', join(dir, 'c.mjs')]);
 const G = await import(join(dir, 'c.mjs')), run = makeBot(G);
-const maps = !process.argv[2] || process.argv[2] === 'all' ? G.MAPS.map((_, i) => i) : process.argv[2].split(',').map((x) => x - 1), RUNS = +(process.argv[3] || 20);
+const maps = !process.argv[2] || process.argv[2] === 'all' ? G.MAPS.map((_, i) => i).filter((i) => !G.MAPS[i].hidden) : process.argv[2].split(',').map((x) => x - 1), RUNS = +(process.argv[3] || 20);
 const rate = (m, diff, o, n = RUNS) => { let w = 0; for (let i = 0; i < n; i++) if (run(m, diff, { random: 8, combo: 20, ...o }, 5000 + i * 37, { adv: true }).over === 'win') w++; return w / n; };
 const pc = (x) => `${Math.round(x * 100)}%`.padStart(4);
 for (const m of maps) {

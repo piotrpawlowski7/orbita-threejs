@@ -11,7 +11,7 @@ const ok = (name, c) => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', name
 const fresh = (map = 0, wave = 4) => { const S = G.newGame('normal', map, { adv: true }); S.wave = wave; S.waveActive = true; S.lives = 1e4; S.gold = 1e5; S.queue = [{ t: 1e9, type: 'grunt', p: 0 }]; for (const k of G.ADV_KEYS) S.unlocked.add(k); return S; };
 const go = (S, sec) => { for (let i = 0; i < sec * 60; i++) G.step(S, 1 / 60); };
 const boss = (S, sk, d = 8) => { const e = G.spawn(S, 'boss', 0); e.d = d; e.sk = sk; e.skT = 0.01; return e; };
-const names = G.MAPS.flatMap((m) => Object.entries(m.bosses).map(([w, b]) => [w, b.name]));
+const MAPS = G.MAPS.filter((m) => !m.hidden), names = G.MAPS.flatMap((m) => Object.entries(m.bosses).map(([w, b]) => [w, b.name]));
 ok('every boss has a skill, wave 12 bosses have two', names.every(([w, n]) => G.BOSS_SKILLS[n]?.length === (w === '12' ? 2 : 1)));
 ok('every map has Advanced values', G.MAPS.every((m) => G.ADV_MAPS[m.id]));
 let S = fresh(), e = boss(S, ['summon']); go(S, 0.5); ok('skills are announced first', e.cast && S.enemies.length === 1); go(S, 0.8); ok('summon brings servants', S.enemies.length === 6);
@@ -57,6 +57,7 @@ ok('portals open on waves 5 and 9', [1, 4, 5, 8, 9, 12].map(gates).join() === '1
 G.setMap(11, true); ok('islands: 22 places to build, none on the road', G.MAPS[11].pads.length === 22 && G.MAPS[11].pads.every(([c, r]) => !G.isPath(c, r) && !G.isRock(c, r)));
 for (const i of [10, 11, 12]) { G.setMap(i, true); ok(`map ${i + 1}: obstacles and tide tiles are off the road`, [...(G.MAPS[i].rocks || []), ...(G.MAPS[i].flood || [])].every(([c, r]) => !G.isPath(c, r))); }
 ok('Basic has ten maps', G.BASIC_MAPS === 10);
+{ S = fresh(); for (const d of [7, 7.6, 8, 8.4, 9]) elite(S, 'tesla', 1, d); for (const d of [7.5, 8.5]) elite(S, 'frost', 0, d); e = foe(S, 'brute', 8); e.speed = 0.8; const d0 = e.d; go(S, 12); ok('stuns cannot pin an enemy forever', e.d > d0 + 1.5); }
 // ---- expeditions: switch, caramel, teleport
 S = fresh(13, 2); { const f = G.forkAt(), before = foe(S, 'grunt', f - 0.5), past = foe(S, 'grunt', f + 1); before.speed = past.speed = 1; past.pi = 0;
   ok('switch only works during a wave', (S.waveActive = false, G.flipSwitch(S) === 'idle')); S.waveActive = true;
@@ -71,10 +72,10 @@ for (const i of [13, 14, 15]) { G.setMap(i, true); ok(`map ${i + 1}: obstacles a
   ok('earlier daily challenges did not change', Object.entries(was).every(([d, w]) => { const x = G.dailyFor(d); return [G.MAPS[x.map].id, x.muts.join('+'), x.towers.join('+')].join(' ') === w; })); }
 // ---- stars, endless, daily, saving
 const { makeBot, ADV_PLAN } = await import('./bot.mjs'), run = makeBot(G), O = { random: 8, combo: 20, spells: true };
-ok('every map has a task for the third star', G.MAPS.every((m) => G.GOALS[m.id]));
+ok('every map has a task for the third star', MAPS.every((m) => G.GOALS[m.id]));
 { // each task can be done on Średni by a bot that goes for it
   const need = { dolina: { cap: 9 }, wulkan: { cap: 10 }, szczyty: { cap: 11 }, nekropolia: { spells: false } }, bad = [];
-  for (const [i, m] of G.MAPS.entries()) {
+  for (const [i, m] of MAPS.entries()) {
     const no = (G.GOALS[m.id].text.match(/bez wieży (.+)/) || [])[1], plan = ADV_PLAN.filter((k) => G.TOWERS[k].name !== no);
     let done = 0; for (let r = 0; r < 12; r++) { const S = run(i, 'normal', { ...O, plan, avoid: no, ...(need[m.id] || {}) }, 40 + r * 71, { adv: true }); if (S.over === 'win' && G.starsOf(S)[2]) done++; }
     if (!done) bad.push(m.id); else console.log(`     ${m.id}: ${G.GOALS[m.id].text} (${done}/12)`);
@@ -98,4 +99,35 @@ ok('every map has a task for the third star', G.MAPS.every((m) => G.GOALS[m.id])
     const copy = G.thaw(JSON.parse(JSON.stringify(G.freeze(base)))), a = finish(base), b = finish(copy); if (a === b) same++; else console.log(a, '\n', b);
   } ok('a saved game plays out exactly like the original', same === 4); }
 ok('a damaged save is refused', G.thaw({ v: 1, map: 'nope' }) === null && G.thaw({ v: 2 }) === null);
+// ---- card mode
+const deck = (taken, map = 0) => { const S = G.newGame('normal', map, { adv: true, cards: 5 }); for (const k of G.ADV_KEYS) S.unlocked.add(k); S.gold = 1e5; S.lives = 1000; for (const id of taken) { S.cards.offer = [id]; G.takeCard(S, 0); } S.wave = 4; S.waveActive = true; S.queue = [{ t: 1e9, type: 'grunt', p: 0 }]; return S; };
+const L = (type, level = 1) => ({ ...G.stats({ type, level, spec: 0 }) });
+{ deck([]); const b = Object.fromEntries(G.ADV_KEYS.map((k) => [k, L(k)])), near = (x, y) => Math.abs(x - y) < 1e-9, C = {};
+  for (const [k, f] of Object.entries(G.SHARP)) C['sharp_' + k] = () => near(L(k)[f], b[k][f] * 1.18);
+  Object.assign(C, {
+    gold: (S) => S.gold === 1e5 + 80, life: (S) => S.lives === 1003, eyes: () => near(L('laser').range, b.laser.range * 1.05) && L('banner').range === 1.5,
+    chain: () => L('tesla').chain === b.tesla.chain + 1, tube: () => L('rocket').missiles === b.rocket.missiles + 1, quick: () => near(L('archer').rate, b.archer.rate / 1.2), shrapnel: () => near(L('cannon').splash, b.cannon.splash * 1.2),
+    chill: () => near(L('frost').slow, b.frost.slow + 0.07), venom: () => near(L('alchemist').dur, b.alchemist.dur * 1.4), drum: () => near(L('banner').aura, b.banner.aura + 0.15),
+    comet: (S) => near(G.spellCd(S, 'meteor'), 30 * 0.65), winter: (S) => near(G.spellCd(S, 'frost'), 45 * 0.65),
+    frenzy: (S) => { const t = spot(S, 'archer'); G.castSpell(S, 'rage', t.x, t.y); return t.rage === 9; },
+    loot: (S) => { const e = G.spawn(S, 'brute', 0), was = Math.round(8 * S.D.gold); return e.gold === Math.round(was * 1.2); }, guild: (S) => { const t = spot(S, 'archer'); return G.upCost(t) === Math.round(55 * 0.85); },
+    gift: (S) => { const g = S.gold, a = spot(S, 'laser'); const free = S.gold === g && G.sellValue(a) === 0; spot(S, 'laser'); return free && S.gold === g - 140; },
+    bonds: (S) => { const a = G.build(S, 'archer', 3, 3), c = G.build(S, 'frost', 5, 3); return S.links.length === 1 && !!a.id && !!c.id; },
+    twin: (S) => { G.castSpell(S, 'meteor', 3, 3); return S.falls.length === 2; }, masters: () => near(L('cannon').dmg, b.cannon.dmg * 1.15) && near(L('laser', 4).dps, G.SPECS.laser.of[0].dps * 1.15),
+    wage: (S) => { S.queue = []; const g = S.gold; G.step(S, 1 / 60); return S.gold - g === 12 + Math.round(G.waveBonus(4) * S.D.gold); }, masons: (S) => { S.queue = []; G.step(S, 1 / 60); return S.lives === 1001; } });
+  const bad = Object.keys(G.CARDS).filter((id) => !C[id] || !C[id](deck([id]))); ok(`all ${Object.keys(G.CARDS).length} cards do what they say${bad.length ? ': not ' + bad : ''}`, !bad.length); }
+{ const S = deck([]); S.queue = []; go(S, 0.1); ok('a wave deals three different cards and waits for a choice', new Set(S.cards.offer).size === 3 && G.startWave(S) === false);
+  const again = G.thaw(JSON.parse(JSON.stringify(G.freeze(S)))); ok('reloading does not redraw them', again.cards.offer.join() === S.cards.offer.join()); G.takeCard(S, 1); ok('then the next wave can start', G.startWave(S) === true); }
+{ G.newGame('normal', 0, { adv: true, cards: 1 }); const S = G.newGame('normal', 0, { adv: true }); ok('cards never leak into other modes', !S.cards && G.costOf(S, 'archer') === 50 && L('archer').dmg === 6 && G.spellCd(S, 'meteor') === 30); }
+{ const S = deck([]); S.unlocked = new Set(['archer', 'cannon', 'frost']); let alien = 0; for (let i = 0; i < 200; i++) { G.dealCards(S); if (S.cards.offer.some((id) => G.CARDS[id].t && !S.unlocked.has(G.CARDS[id].t))) alien++; } ok('no cards for towers you do not have', !alien); }
+// ---- boss marathon
+const AR = G.MAPS.findIndex((m) => m.id === 'arena');
+{ const S = G.newGame('normal', AR, { adv: true, arena: 42 }), all = []; for (let w = 1; w <= 30; w++) for (let n = 0; n < (w < 10 ? 1 : 2); n++) all.push(G.bossOf(w, n).name);
+  ok('marathon: 48 bosses, none repeats before all have come', G.ALL_BOSSES.length === 48 && new Set(all.slice(0, 48)).size === 48 && all.every((n) => G.BOSS_SKILLS[n])); ok('marathon goes on without end', S.endless && G.waveDef(1).length === 1 && G.waveDef(12)[0][1] === 2);
+  G.startWave(S); go(S, 0.1); const a = S.enemies[0].name; ok('first boss is the first in line', a === G.bossOf(1).name); const T = G.newGame('normal', AR, { adv: true, arena: 43 }); ok('another game, another order', G.bossOf(1).name !== a || G.bossOf(2).name !== all[1]); }
+{ for (const [n, map, o] of [['cards', 2, { adv: true, cards: 9 }], ['marathon', AR, { adv: true, arena: 9 }]]) {
+    const base = run(map, 'normal', { ...O, waves: 5 }, 77, o); if (base.cards) G.takeCard(base, 0);
+    base.shots.length = 0; base.falls.length = 0; for (const t of base.towers) { t.tgt = t.tgt2 = null; t.stun = 0; }
+    const save = JSON.parse(JSON.stringify(G.freeze(base))), out = []; for (let k = 0; k < 2; k++) { const S = G.thaw(save), r = []; for (let i = 0; i < 3 && !S.over; i++) { G.startWave(S); while (S.waveActive && !S.over) { G.step(S, 1 / 60); S.ev.length = 0; } r.push(S.gold, S.lives, S.kills, S.cards && S.cards.offer.join()); if (S.cards) G.takeCard(S, 0); } out.push(r.join('|')); }
+    ok(`${n}: a saved game continues the same way every time`, out[0] === out[1] && out[0].length > 10); } }
 console.log(fails ? `${fails} FAILED` : 'all good'); process.exit(fails ? 1 : 0);
