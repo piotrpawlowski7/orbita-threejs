@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { statSync } from 'node:fs';
 const require = createRequire('/Users/macdev1/Code/awwards-level-website/package.json');
 const sharp = require('sharp');
-const SRC = 'assets-src/twierdza-hd/', OUT = '/Users/macdev1/Code/codetestremote/twierdza-hd/assets/';
+const SRC = 'assets-src/twierdza-hd/', OUT = '/Users/macdev1/Code/codetestremote/zamrok/assets/';
 const T = { r: 0, g: 0, b: 0, alpha: 0 }, q = { quality: 82, alphaQuality: 90, effort: 6 };
 const report = [];
 const done = async (n) => { const m = await sharp(OUT + n).metadata(); report.push(`${n} ${m.width}x${m.height} ${(statSync(OUT + n).size / 1024).toFixed(0)}KB`); };

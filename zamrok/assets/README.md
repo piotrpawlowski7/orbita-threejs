@@ -1,4 +1,4 @@
-# Twierdza HD — grafiki
+# ZAMROK — grafiki
 
 Wszystkie pliki w tym folderze wygenerowano modelem Gemini `gemini-nano-banana-3` (Nano Banana 3), 18 grudnia 2026.
 Przezroczyste sprite'y powstały z `imageConfig.background: "transparent"`. Później zostały przycięte,

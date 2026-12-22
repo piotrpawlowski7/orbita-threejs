@@ -1,6 +1,6 @@
-# Twierdza HD — symulacje i grafiki
+# ZAMROK (dawniej Twierdza HD) — symulacje i grafiki
 
-Reguły gry w `twierdza-hd/index.html` (między `CORE-START` a `CORE-END`) nie używają przeglądarki, więc da się je testować w Node.
+Reguły gry w `zamrok/index.html` (między `CORE-START` a `CORE-END`) nie używają przeglądarki, więc da się je testować w Node.
 
 | Skrypt | Do czego |
 |---|---|
@@ -10,5 +10,6 @@ Reguły gry w `twierdza-hd/index.html` (między `CORE-START` a `CORE-END`) nie u
 | `compare.mjs` | sprawdza, czy żadna specjalizacja ani nowa wieża nie dominuje |
 | `modes.mjs` | długość Trybu kart i Maratonu bossów; `CARDS=all` mierzy siłę każdej karty |
 | `mapdraw.mjs` | podgląd układu mapy w terminalu |
+| `lang.mjs` | sprawdza, czy każdy napis ma angielską wersję i czy słownik nie ma zbędnych wpisów |
 | `ship.sh <plik z opisem>` | testy, commit, push i sprawdzenie żywej strony |
 | `art/` | prompty i konwersja grafik (klucz Gemini tylko przez `--env-file`, nigdy w repo) |
