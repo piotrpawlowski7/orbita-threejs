@@ -474,6 +474,8 @@ window.EN = {
   "Do kogo strzela (T)": "Who it targets (T)",
   "Zamknij (Esc)": "Close (Esc)",
   "Zapada mrok. Zamek czuwa.": "Darkness falls. The castle holds.",
+  "Wejście": "Entrance",
+  "Zamek": "Castle",
   "stuknij, aby pominąć": "tap to skip",
 };
 // one / many, for counted words

@@ -1854,6 +1854,53 @@ function drawZones(g, s) { // caramel and sugar poured over the road
     }
   }
 }
+// where the enemies come from and where they go: light arrows running down every road in use
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let FLOW = { key: '', list: [] };
+const nextWave = () => (S.waveActive ? S.wave : S.wave + 1);
+function flowMarks() { // one arrow per tile, halfway between centres, so roads that share a stretch share its arrows
+  const n = openGates(nextWave()), key = `${MAP.id}:${n}`;
+  if (FLOW.key === key) return FLOW.list;
+  const seen = new Set(), list = [];
+  for (const P of MAP.swi ? [PATHS[0]] : PATHS.slice(0, n)) for (let d = 1.5; d < P.len - 0.6; d++) {
+    if (MAP.swi && d > forkAt()) { const e = P.len - d; if (e > 5) continue; } // past the switch its own arrows show the way
+    if (zoneOf({ d }) > 1) continue; // sugar has arrows of its own
+    const q = pathPos(d, P), k = `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+    if (!seen.has(k)) { seen.add(k); list.push({ x: q.x, y: q.y, a: Math.atan2(q.dy, q.dx), d }); }
+  }
+  FLOW = { key, list };
+  return list;
+}
+function drawFlow(g, s, time) {
+  if (!playing || S.over) return;
+  V.flow = (V.flow ?? 1) + ((S.waveActive ? 0.3 : 1) - (V.flow ?? 1)) * 0.06; // steps back while a wave is on
+  g.lineCap = g.lineJoin = 'round';
+  for (const m of flowMarks()) {
+    const k = calm ? 0.5 : (((m.d - time * 3.2) % 7) + 7) % 7 / 7, lit = calm ? 0.5 : Math.max(0, k * 2.2 - 1.2); // a brighter stretch travels towards the castle
+    const al = V.flow * (0.5 + 0.45 * lit), r = s * (0.12 + 0.03 * lit);
+    g.save(); g.translate(m.x * s, m.y * s); g.rotate(m.a);
+    g.beginPath(); g.moveTo(-r * 0.6, -r); g.lineTo(r * 0.6, 0); g.lineTo(-r * 0.6, r);
+    g.strokeStyle = `rgba(20,12,8,${al * 0.75})`; g.lineWidth = s * 0.115; g.stroke();
+    g.strokeStyle = `rgba(255,${Math.round(214 + 30 * lit)},${Math.round(140 + 70 * lit)},${al})`; g.lineWidth = s * 0.06; g.stroke();
+    g.restore();
+  }
+  g.lineCap = 'butt';
+}
+function drawEnds(g, time) { // upright labels: both ends before the first wave, later only a portal that has just opened
+  if (!playing || S.over || S.waveActive) return;
+  const n = openGates(S.wave + 1), was = S.wave ? openGates(S.wave) : 0, T = V.T, bob = calm ? 0 : Math.sin(time * 4) * 2;
+  const tag = (x, y, text, rgb) => {
+    const [sx, sy] = toScreen(x, y);
+    g.font = '800 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = g.measureText(text).width + 16, hh = 22, up = sy > T * 1.6 ? -1 : 1, cx = Math.min(V.W - w / 2 - 4, Math.max(w / 2 + 4, sx)), cy = Math.min(V.H - hh / 2 - 4, Math.max(hh / 2 + 4, sy + up * (T * 0.62 + 14))) + bob, tip = Math.min(cx + w / 2 - 9, Math.max(cx - w / 2 + 9, sx));
+    g.fillStyle = 'rgba(12,10,18,.88)'; g.strokeStyle = `rgba(${rgb},.95)`; g.lineWidth = 1.5;
+    rr(g, cx - w / 2, cy - hh / 2, w, hh, 8); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(tip - 5, cy - up * hh / 2); g.lineTo(tip, cy - up * (hh / 2 + 7)); g.lineTo(tip + 5, cy - up * hh / 2); g.fillStyle = `rgb(${rgb})`; g.fill();
+    g.fillStyle = '#fff'; g.fillText(text, cx, cy + 0.5);
+  };
+  for (const pa of portalsAt()) if (pa.i >= was && pa.i < n) tag(pa.x, pa.y, `👹 ${loc('Wejście')}`, '200,130,255');
+  if (!S.wave) { const c = castleAt(); tag(c.x, c.y, `🏰 ${loc('Zamek')}`, '255,205,110'); }
+}
 function drawTeleports(g, s, time) {
   for (const P of PATHS) for (const j of P.jumps || []) for (const [i, d] of [j - 0.001, j + 0.001].entries()) {
     const p = pathPos(d, P), im = recolour('portal', '60,215,255'), D = s * 1.18;
@@ -2246,6 +2293,7 @@ function draw(time) {
     ctx.setLineDash([s * 0.16, s * 0.2]); ctx.lineDashOffset = -time * s * 0.6; ctx.strokeStyle = 'rgba(255,120,125,.6)'; ctx.lineWidth = Math.max(1.5, s * 0.05);
     ctx.beginPath(); P.pts.forEach((p, i) => (i && !p.jump ? ctx.lineTo(p.x * s, p.y * s) : ctx.moveTo(p.x * s, p.y * s))); ctx.stroke(); ctx.setLineDash([]);
   }
+  drawFlow(ctx, s, time);
   drawPortal(ctx, s, time);
   drawTeleports(ctx, s, time);
   drawSwitch(ctx, s, time);
@@ -2362,6 +2410,7 @@ function draw(time) {
     ctx.fillStyle = f > 0.5 ? '#5fdc8a' : f > 0.25 ? '#ffd166' : '#ff5a5f';
     ctx.fillRect(sx - w / 2, y, w * f, 3);
   }
+  drawEnds(ctx, time);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of FX.texts) {
     const [sx, sy] = toScreen(t.x, t.y), k = t.t / t.life;
